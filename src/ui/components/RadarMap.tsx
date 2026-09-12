@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { City } from "../../data/types";
-import { getRadarBundle, type RadarFrame } from "../../services/radarService";
+import { getRadarBundle, getSatelliteBundle, type RadarFrame } from "../../services/radarService";
+import { useAppStore } from "../../store/useAppStore";
 
 interface Props {
   city: City;
@@ -20,10 +21,14 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const layersRef = useRef<L.TileLayer[]>([]);
   const tickRef = useRef<number | null>(null);
 
+  const { settings, updateSettings } = useAppStore();
+  const radarLayer = settings.radarLayer || "precipitation";
+
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // 1. Build / refresh the Leaflet map whenever the selected city changes.
@@ -65,13 +70,28 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     };
   }, [city.id, city.latitude, city.longitude, city.name]);
 
-  // 2. Fetch radar frames once on mount (and again every 10 minutes).
+  // 2. Fetch radar/satellite frames once on mount (and again every 10 minutes or when layer type changes).
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
         setLoading(true);
-        const bundle = await getRadarBundle({ size: 256, color: 2 });
+        setFallbackWarning(null);
+        let bundle;
+        if (radarLayer === "satellite") {
+          try {
+            bundle = await getSatelliteBundle({ size: 256 });
+          } catch (satErr) {
+            if (active) {
+              setFallbackWarning("Satellite data unavailable for this region. Falling back to precipitation.");
+              bundle = await getRadarBundle({ size: 256, color: 2 });
+            } else {
+              return;
+            }
+          }
+        } else {
+          bundle = await getRadarBundle({ size: 256, color: 2 });
+        }
         if (!active) return;
         setFrames(bundle.frames);
         setIndex(bundle.defaultIndex);
@@ -89,7 +109,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       active = false;
       window.clearInterval(refresh);
     };
-  }, [city.id]);
+  }, [radarLayer, city.id]);
 
   // 3. Whenever frames change, rebuild the per-frame tile layers (hidden).
   useEffect(() => {
@@ -160,13 +180,30 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const content = (
     <>
       <div className="card-header-bar">
-        <div className="card-caption">🛰️ Precipitation Radar</div>
+        <div className="card-caption">🛰️ {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}</div>
         <div className="radar-toggles">
+          <button
+            className={`radar-toggle-btn ${radarLayer === "precipitation" ? "active" : ""}`}
+            onClick={() => updateSettings({ radarLayer: "precipitation" })}
+          >
+            Radar
+          </button>
+          <button
+            className={`radar-toggle-btn ${radarLayer === "satellite" ? "active" : ""}`}
+            onClick={() => updateSettings({ radarLayer: "satellite" })}
+          >
+            Satellite
+          </button>
           <button className="radar-toggle-btn" onClick={toggleFullscreen}>
             {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
           </button>
         </div>
       </div>
+      {fallbackWarning && (
+        <div style={{ padding: "0 16px", fontSize: "12px", color: "#ffd75e", marginBottom: "4px" }}>
+          ⚠️ {fallbackWarning}
+        </div>
+      )}
       <div className="radar-map-wrap">
         <div ref={containerRef} className="radar-map" />
         {loading && <div className="radar-loading">Loading map…</div>}
