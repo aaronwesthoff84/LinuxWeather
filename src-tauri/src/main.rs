@@ -48,11 +48,37 @@ fn apply_linux_fixups() {
     }
 }
 
+struct TrayState {
+    temp_item: tauri::menu::MenuItem<tauri::Wry>,
+    tray_visible: std::sync::atomic::AtomicBool,
+}
+
 #[tauri::command]
-fn update_tray_weather(app: tauri::AppHandle, temp_str: String, condition: String) -> Result<(), String> {
-    use tauri::Manager;
+fn update_tray_weather(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, TrayState>,
+    temp_str: String,
+    condition: String,
+) -> Result<(), String> {
+    let summary = format!("{} - {}", temp_str, condition);
+    let _ = state.temp_item.set_text(&summary);
     if let Some(tray) = app.tray_by_id("main-tray") {
-        let _ = tray.set_tooltip(Some(format!("{} - {}", temp_str, condition)));
+        let _ = tray.set_tooltip(Some(summary));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_tray_visible(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, TrayState>,
+    visible: bool,
+) -> Result<(), String> {
+    state
+        .tray_visible
+        .store(visible, std::sync::atomic::Ordering::Relaxed);
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        tray.set_visible(visible).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -64,7 +90,22 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![update_tray_weather])
+        .invoke_handler(tauri::generate_handler![update_tray_weather, set_tray_visible])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                use tauri::Manager;
+                if window.label() == "main" {
+                    let keep_alive = window
+                        .try_state::<TrayState>()
+                        .map(|s| s.tray_visible.load(std::sync::atomic::Ordering::Relaxed))
+                        .unwrap_or(false);
+                    if keep_alive {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
         .setup(|app| {
             use tauri::{
                 menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -84,21 +125,26 @@ fn main() {
                 &[&temp_item, &sep, &refresh_item, &open_item, &settings_item, &sep, &quit_item],
             )?;
 
+            app.manage(TrayState {
+                temp_item: temp_item.clone(),
+                tray_visible: std::sync::atomic::AtomicBool::new(true),
+            });
+
             let _tray = TrayIconBuilder::with_id("main-tray")
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
-                .menu_on_left_click(false)
+                .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| {
                     match event.id().as_ref() {
-                        "refresh" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.eval("window.__TRAY_REFRESH && window.__TRAY_REFRESH()");
-                            }
-                        }
-                        "open" => {
+                        "temp" | "open" => {
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.show();
                                 let _ = window.set_focus();
+                            }
+                        }
+                        "refresh" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.eval("window.__TRAY_REFRESH && window.__TRAY_REFRESH()");
                             }
                         }
                         "settings" => {
