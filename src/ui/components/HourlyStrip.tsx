@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
 import { glyphFor, labelFor } from "../../data/weatherCodes";
 import { upcomingHours } from "../../services/weatherService";
@@ -13,19 +13,21 @@ interface Props {
 
 export function HourlyStrip({ weather, surface }: Props) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const hours = upcomingHours(weather, 24);
+  const hours = useMemo(() => upcomingHours(weather, 24), [weather]);
   const settings = useAppStore((s) => s.settings);
 
   const [isAtStart, setIsAtStart] = useState(true);
   const [isAtEnd, setIsAtEnd] = useState(false);
   const [selectedHour, setSelectedHour] = useState<typeof hours[0] | null>(null);
 
-  const checkScroll = () => {
+  const checkScroll = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
     setIsAtStart(track.scrollLeft <= 10);
     setIsAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 10);
-  };
+  }, []);
+
+  const firstHourKey = hours[0]?.time;
 
   useEffect(() => {
     const track = trackRef.current;
@@ -37,7 +39,7 @@ export function HourlyStrip({ weather, surface }: Props) {
       track.removeEventListener("scroll", checkScroll);
       window.removeEventListener("resize", checkScroll);
     };
-  }, [hours]);
+  }, [firstHourKey, checkScroll]);
 
   const scroll = (dir: "left" | "right") => {
     const track = trackRef.current;
