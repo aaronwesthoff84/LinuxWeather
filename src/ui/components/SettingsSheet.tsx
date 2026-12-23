@@ -1,6 +1,6 @@
 // ── UI LAYER: Settings sheet (iOS-style modal page) ──
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import {
   APP_VERSION,
@@ -264,16 +264,24 @@ interface ToggleRowProps {
 }
 
 function ToggleRow({ label, hint, checked, onChange }: ToggleRowProps) {
+  const hintId = useId();
   return (
     <div className="settings-row settings-toggle-row">
       <div className="settings-toggle-text">
         <span className="settings-label">{label}</span>
-        {hint && <span className="settings-hint">{hint}</span>}
+        {hint && (
+          <span id={hintId} className="settings-hint">
+            {hint}
+          </span>
+        )}
       </div>
       <button
+        type="button"
         className={`settings-switch ${checked ? "on" : ""}`}
         role="switch"
+        aria-label={label}
         aria-checked={checked}
+        aria-describedby={hint ? hintId : undefined}
         onClick={() => onChange(!checked)}
       >
         <span className="settings-switch-knob" />
@@ -290,16 +298,47 @@ interface SegmentedProps {
 }
 
 function Segmented({ value, options, onChange, ariaLabel }: SegmentedProps) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const activeIdx = Math.max(
+    0,
+    options.findIndex((o) => o.value === value)
+  );
+
+  const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (options.length === 0) return;
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      next = (idx + 1) % options.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      next = (idx - 1 + options.length) % options.length;
+    } else if (e.key === "Home") {
+      next = 0;
+    } else if (e.key === "End") {
+      next = options.length - 1;
+    }
+    const target = next >= 0 ? options[next] : undefined;
+    if (target) {
+      e.preventDefault();
+      onChange(target.value);
+      refs.current[next]?.focus();
+    }
+  };
+
   return (
     <div className="settings-segmented" role="radiogroup" aria-label={ariaLabel}>
-      {options.map((o) => (
+      {options.map((o, i) => (
         <button
           key={o.value}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={i === activeIdx ? 0 : -1}
           className={`settings-segment ${value === o.value ? "active" : ""}`}
           onClick={() => onChange(o.value)}
+          onKeyDown={(e) => handleKeyDown(e, i)}
         >
           {o.label}
         </button>
