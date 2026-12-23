@@ -19,6 +19,7 @@ import { TrayPopup } from "./ui/components/TrayPopup";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { ToastContainer } from "./ui/components/ToastContainer";
 import { useToastStore } from "./store/useToastStore";
+import { SkeletonDashboard } from "./ui/components/SkeletonDashboard";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -185,12 +186,43 @@ export default function App() {
         </div>
         <CityTabs />
         <div className="scroll-area">
-          {!selectedCity && detecting && <div className="status">Detecting your location…</div>}
-          {!selectedCity && !detecting && <div className="status">{onboardingMessage ?? "Add a city to begin."}</div>}
-          {selectedCity && entry?.status === "loading" && <div className="status">Loading {selectedCity.name}…</div>}
+          {!selectedCity && detecting && (
+            <SkeletonDashboard label="Detecting your location…" />
+          )}
+          {!selectedCity && !detecting && (
+            <div className="state-card fade-in">
+              <div className="state-card-icon" aria-hidden="true">🌤️</div>
+              <h2 className="state-card-title">Add a city to get started</h2>
+              <p className="state-card-text">
+                {onboardingMessage ??
+                  "Search for a city to view live conditions, hourly trends, radar, and a 10-day forecast."}
+              </p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setSearchOpen(true)}
+              >
+                ＋ Add city
+              </button>
+            </div>
+          )}
+          {selectedCity && entry?.status === "loading" && (
+            <SkeletonDashboard label={`Loading ${selectedCity.name}…`} />
+          )}
           {selectedCity && entry?.status === "error" && (
-            <div className="status">Couldn't load weather.<br />
-              <button className="btn-retry" onClick={() => loadWeather(selectedCity.id, true)}>Retry</button>
+            <div className="state-card fade-in" role="alert">
+              <div className="state-card-icon" aria-hidden="true">⚠️</div>
+              <h2 className="state-card-title">Couldn’t load weather</h2>
+              <p className="state-card-text">
+                {entry.error || `Unable to fetch the forecast for ${selectedCity.name}.`}
+              </p>
+              <button
+                type="button"
+                className="btn-retry"
+                onClick={() => loadWeather(selectedCity.id, true)}
+              >
+                Retry
+              </button>
             </div>
           )}
           {selectedCity && entry?.status === "ready" && entry.data && (
