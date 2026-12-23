@@ -40,6 +40,7 @@ export default function App() {
   const airQualityByCity = useAppStore((s) => s.airQualityByCity);
   const loadWeather = useAppStore((s) => s.loadWeather);
   const refreshAll = useAppStore((s) => s.refreshAll);
+  const flushPendingRetries = useAppStore((s) => s.flushPendingRetries);
   const addCity = useAppStore((s) => s.addCity);
   const markOnboarded = useAppStore((s) => s.markOnboarded);
 
@@ -141,6 +142,14 @@ export default function App() {
   }, [selectedId, weatherByCity, loadWeather]);
 
   useEffect(() => {
+    const handleOnline = () => {
+      void flushPendingRetries();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [flushPendingRetries]);
+
+  useEffect(() => {
     if (settings.autoRefreshMinutes <= 0) return;
     const id = window.setInterval(() => void refreshAll(), settings.autoRefreshMinutes * 60 * 1000);
     return () => window.clearInterval(id);
@@ -191,6 +200,17 @@ export default function App() {
             title="Detect current location"
           >
             {detecting ? "Locating…" : <Icon name="location" size={18} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedCity) void loadWeather(selectedCity.id, true);
+              else void refreshAll(true);
+            }}
+            aria-label="Refresh weather"
+            title="Refresh weather"
+          >
+            <Icon name="refresh" size={18} />
           </button>
           <button
             type="button"
@@ -253,7 +273,13 @@ export default function App() {
           {selectedCity && entry?.status === "ready" && entry.data && (
             <>
               <AlertBanner />
-              <HeroHeader city={selectedCity} weather={entry.data} lastUpdated={entry.lastUpdated} />
+              <HeroHeader
+                city={selectedCity}
+                weather={entry.data}
+                lastUpdated={entry.lastUpdated}
+                stale={entry.stale}
+                onRefresh={() => void loadWeather(selectedCity.id, true)}
+              />
               {isWideScreen ? (
                 <div className="forecast-grid">
                   <div className="forecast-col">

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type Settings } from "../services/settingsService";
 import { getWeather } from "../services/weatherService";
 import { getActiveAlerts, type WeatherAlert } from "../services/alertService";
 import { getAirQuality, type AirQuality } from "../services/airQualityService";
+import { createSafeStorage, trimWeatherForCache } from "../services/cacheService";
 import { isAbortError } from "../data/fetchWithTimeout";
 
 // In-flight request tracking (module-level so it is never persisted).
@@ -16,6 +17,7 @@ const alertControllers = new Map<string, AbortController>();
 const alertSeq = new Map<string, number>();
 const aqControllers = new Map<string, AbortController>();
 const aqSeq = new Map<string, number>();
+const pendingRetryIds = new Set<string>();
 
 function abortCityRequests(id: string): void {
   weatherControllers.get(id)?.abort();
@@ -40,6 +42,7 @@ export interface WeatherEntry {
   data?: NormalizedWeather;
   error?: string;
   lastUpdated?: number;
+  stale?: boolean;
 }
 
 interface AppState {
@@ -69,6 +72,7 @@ interface AppState {
   loadAlerts: (id: string) => Promise<void>;
   loadAirQuality: (id: string) => Promise<void>;
   refreshAll: (force?: boolean) => Promise<void>;
+  flushPendingRetries: () => Promise<void>;
   resetAll: () => void;
 }
 
@@ -318,10 +322,11 @@ export const useAppStore = create<AppState>()(
           ) {
             return;
           }
+          pendingRetryIds.delete(id);
           set((s) => ({
             weatherByCity: {
               ...s.weatherByCity,
-              [id]: { status: "ready", data, lastUpdated: Date.now() },
+              [id]: { status: "ready", data, lastUpdated: Date.now(), stale: false },
             },
           }));
         } catch (e) {
@@ -333,14 +338,16 @@ export const useAppStore = create<AppState>()(
           ) {
             return;
           }
+          pendingRetryIds.add(id);
           set((s) => ({
             weatherByCity: {
               ...s.weatherByCity,
-              // Keep cached data if available
+              // Keep cached data if available and mark stale
               [id]: {
                 status: s.weatherByCity[id]?.data ? "ready" : "error",
                 data: s.weatherByCity[id]?.data,
                 lastUpdated: s.weatherByCity[id]?.lastUpdated,
+                stale: Boolean(s.weatherByCity[id]?.data),
                 error: (e as Error).message,
               },
             },
@@ -361,8 +368,15 @@ export const useAppStore = create<AppState>()(
         await Promise.all(get().cities.map((c) => get().loadWeather(c.id, force)));
       },
 
+      flushPendingRetries: async () => {
+        const ids = Array.from(pendingRetryIds);
+        pendingRetryIds.clear();
+        await Promise.all(ids.map((id) => get().loadWeather(id, true)));
+      },
+
       resetAll: () => {
         abortAllRequests();
+        pendingRetryIds.clear();
         weatherSeq.clear();
         alertSeq.clear();
         aqSeq.clear();
@@ -379,15 +393,24 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
-      // Persist weatherByCity for offline cache support as requested in Issue #6
-      partialize: (state) => ({
-        cities: state.cities,
-        selectedId: state.selectedId,
-        settings: state.settings,
-        hasOnboarded: state.hasOnboarded,
-        weatherByCity: state.weatherByCity,
-      }),
+      storage: createJSONStorage(() => createSafeStorage()),
+      // Persist trimmed weatherByCity for offline-first support (#77)
+      partialize: (state) => {
+        const trimmedWeather: Record<string, WeatherEntry> = {};
+        for (const [id, entry] of Object.entries(state.weatherByCity)) {
+          if (!state.cities.some((c) => c.id === id)) continue;
+          trimmedWeather[id] = entry.data
+            ? { ...entry, data: trimWeatherForCache(entry.data) }
+            : entry;
+        }
+        return {
+          cities: state.cities,
+          selectedId: state.selectedId,
+          settings: state.settings,
+          hasOnboarded: state.hasOnboarded,
+          weatherByCity: trimmedWeather,
+        };
+      },
       version: 3,
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Partial<AppState>;
