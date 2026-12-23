@@ -81,22 +81,20 @@ export function SettingsSheet({ onClose }: Props) {
 
           {/* ── Data ─────────────────────────────────────── */}
           <Section title="Data">
-            <Row label="Auto-refresh">
-              <select
-                className="settings-select"
-                value={settings.autoRefreshMinutes}
-                onChange={(e) =>
+            <Row label="Auto-refresh" stackOnSmall>
+              <Segmented
+                ariaLabel="Auto-refresh interval"
+                value={String(settings.autoRefreshMinutes)}
+                options={REFRESH_OPTIONS.map((o) => ({
+                  value: String(o.value),
+                  label: o.value === 0 ? "Off" : o.value === 60 ? "1h" : `${o.value}m`,
+                }))}
+                onChange={(v) =>
                   updateSettings({
-                    autoRefreshMinutes: Number(e.target.value),
+                    autoRefreshMinutes: Number(v),
                   })
                 }
-              >
-                {REFRESH_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+              />
             </Row>
             <ToggleRow
               label="Detect Location on First Launch"
@@ -288,14 +286,18 @@ interface SegmentedProps {
   value: string;
   options: { value: string; label: string }[];
   onChange: (v: string) => void;
+  ariaLabel?: string;
 }
 
-function Segmented({ value, options, onChange }: SegmentedProps) {
+function Segmented({ value, options, onChange, ariaLabel }: SegmentedProps) {
   return (
-    <div className="settings-segmented">
+    <div className="settings-segmented" role="radiogroup" aria-label={ariaLabel}>
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
           className={`settings-segment ${value === o.value ? "active" : ""}`}
           onClick={() => onChange(o.value)}
         >
