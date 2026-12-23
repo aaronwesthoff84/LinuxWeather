@@ -31,7 +31,9 @@ export function DailyForecast({ weather, surface }: Props) {
         return (
           <div className="day-row" key={d.date}>
             <span className="d-name">{weekdayLabel(d.date, i, weather.timezone)}</span>
-            <span className="d-glyph">{glyphFor(d.weatherCode, true)}</span>
+            <span className="d-glyph">
+              {glyphFor(d.weatherCode, i === 0 ? weather.current.isDay : true)}
+            </span>
             <span className="d-low">{degrees(d.tempMin)}</span>
             <div className="range-track">
               <div
