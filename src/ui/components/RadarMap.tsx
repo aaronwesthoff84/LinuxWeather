@@ -87,7 +87,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
         if (radarLayer === "satellite") {
           try {
             bundle = await getSatelliteBundle({ size: 256 });
-          } catch (satErr) {
+          } catch (_satErr) {
             if (active) {
               setFallbackWarning("Satellite data unavailable for this region. Falling back to precipitation.");
               bundle = await getRadarBundle({ size: 256, color: 2 });

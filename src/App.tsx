@@ -104,19 +104,29 @@ export default function App() {
       markOnboarded();
       return;
     }
-    setDetecting(true);
+    let cancelled = false;
     (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setDetecting(true);
       try {
         const city = await detectCurrentCity();
-        addCity(city);
-      } catch (e) {
-        setOnboardingMessage("Couldn't detect your location automatically. Tap ＋ Add to choose a city.");
+        if (!cancelled) addCity(city);
+      } catch (_e) {
+        if (!cancelled) {
+          setOnboardingMessage("Couldn't detect your location automatically. Tap ＋ Add to choose a city.");
+        }
       } finally {
-        setDetecting(false);
-        markOnboarded();
+        if (!cancelled) {
+          setDetecting(false);
+          markOnboarded();
+        }
       }
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [addCity, cities.length, hasOnboarded, markOnboarded, settings.autoDetectOnFirstLaunch]);
 
   useEffect(() => {
     if (selectedId && !weatherByCity[selectedId]) {

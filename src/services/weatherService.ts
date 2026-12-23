@@ -34,34 +34,37 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
   const c = raw.current;
   const offset = raw.utc_offset_seconds ?? 0;
 
-  const hourly = raw.hourly.time.map((time, i) => ({
-    time: toIsoUtc(time, offset),
-    temperature: raw.hourly.temperature_2m[i],
-    weatherCode: raw.hourly.weather_code[i],
-    isDay: raw.hourly.is_day[i] === 1,
-    precipProbability: raw.hourly.precipitation_probability[i] ?? 0,
-    apparentTemperature: raw.hourly.apparent_temperature[i] ?? raw.hourly.temperature_2m[i],
-    humidity: raw.hourly.relative_humidity_2m[i] ?? 0,
-    windSpeed: raw.hourly.wind_speed_10m[i] ?? 0,
-    windDirection: raw.hourly.wind_direction_10m[i] ?? 0,
-    windGusts: raw.hourly.wind_gusts_10m?.[i],
-    visibility: raw.hourly.visibility?.[i],
-    cloudCover: raw.hourly.cloud_cover?.[i],
-    dewPoint: raw.hourly.dew_point_2m?.[i],
-    snowfall: raw.hourly.snowfall?.[i],
-  }));
+  const hourly = raw.hourly.time.map((time, i) => {
+    const temp = raw.hourly.temperature_2m[i] ?? c.temperature_2m;
+    return {
+      time: toIsoUtc(time, offset),
+      temperature: temp,
+      weatherCode: raw.hourly.weather_code[i] ?? c.weather_code,
+      isDay: raw.hourly.is_day[i] === 1,
+      precipProbability: raw.hourly.precipitation_probability[i] ?? 0,
+      apparentTemperature: raw.hourly.apparent_temperature[i] ?? temp,
+      humidity: raw.hourly.relative_humidity_2m[i] ?? 0,
+      windSpeed: raw.hourly.wind_speed_10m[i] ?? 0,
+      windDirection: raw.hourly.wind_direction_10m[i] ?? 0,
+      windGusts: raw.hourly.wind_gusts_10m?.[i],
+      visibility: raw.hourly.visibility?.[i],
+      cloudCover: raw.hourly.cloud_cover?.[i],
+      dewPoint: raw.hourly.dew_point_2m?.[i],
+      snowfall: raw.hourly.snowfall?.[i],
+    };
+  });
 
   const daily = raw.daily.time.map((date, i) => ({
     date: toIsoUtc(date, offset),
-    weatherCode: raw.daily.weather_code[i],
-    tempMax: raw.daily.temperature_2m_max[i],
-    tempMin: raw.daily.temperature_2m_min[i],
-    sunrise: toIsoUtc(raw.daily.sunrise[i], offset),
-    sunset: toIsoUtc(raw.daily.sunset[i], offset),
-    uvIndexMax: raw.daily.uv_index_max[i],
+    weatherCode: raw.daily.weather_code[i] ?? c.weather_code,
+    tempMax: raw.daily.temperature_2m_max[i] ?? c.temperature_2m,
+    tempMin: raw.daily.temperature_2m_min[i] ?? c.temperature_2m,
+    sunrise: toIsoUtc(raw.daily.sunrise[i] ?? date, offset),
+    sunset: toIsoUtc(raw.daily.sunset[i] ?? date, offset),
+    uvIndexMax: raw.daily.uv_index_max[i] ?? 0,
     uvIndexClearSkyMax: raw.daily.uv_index_clear_sky_max?.[i],
     precipProbabilityMax: raw.daily.precipitation_probability_max[i] ?? 0,
-    windMax: raw.daily.wind_speed_10m_max[i],
+    windMax: raw.daily.wind_speed_10m_max[i] ?? 0,
     windGustsMax: raw.daily.wind_gusts_10m_max?.[i],
   }));
 
