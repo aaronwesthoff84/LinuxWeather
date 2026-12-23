@@ -6,6 +6,7 @@ import type { City, NormalizedWeather } from "../data/types";
 import { DEFAULT_SETTINGS, type Settings } from "../services/settingsService";
 import { getWeather } from "../services/weatherService";
 import { getActiveAlerts, type WeatherAlert } from "../services/alertService";
+import { notifyWeatherAlerts } from "../services/notificationService";
 import { getAirQuality, type AirQuality } from "../services/airQualityService";
 import { createSafeStorage, trimWeatherForCache } from "../services/cacheService";
 import { isAbortError } from "../data/fetchWithTimeout";
@@ -53,6 +54,7 @@ interface AppState {
   weatherByCity: Record<string, WeatherEntry>;
   alertsByCity: Record<string, WeatherAlert[]>;
   airQualityByCity: Record<string, AirQuality | null>;
+  notifiedAlertIds: string[];
 
   addCity: (city: City) => void;
   removeCity: (id: string) => void;
@@ -88,6 +90,7 @@ export const useAppStore = create<AppState>()(
       weatherByCity: {},
       alertsByCity: {},
       airQualityByCity: {},
+      notifiedAlertIds: [],
 
       addCity: (city) => {
         const existing = get().cities.find(
@@ -226,6 +229,20 @@ export const useAppStore = create<AppState>()(
           set((s) => ({
             alertsByCity: { ...s.alertsByCity, [id]: alerts },
           }));
+          const settings = get().settings;
+          if (settings.showAlerts && settings.enableNotifications) {
+            const newly = await notifyWeatherAlerts(
+              city.customName ?? city.name,
+              alerts,
+              get().notifiedAlertIds,
+              true
+            );
+            if (newly.length > 0) {
+              set((s) => ({
+                notifiedAlertIds: [...s.notifiedAlertIds, ...newly].slice(-100),
+              }));
+            }
+          }
         } catch (err) {
           if (isAbortError(err)) return;
           // Silent fallback
@@ -388,6 +405,7 @@ export const useAppStore = create<AppState>()(
           weatherByCity: {},
           alertsByCity: {},
           airQualityByCity: {},
+          notifiedAlertIds: [],
         });
       },
     }),
@@ -409,9 +427,10 @@ export const useAppStore = create<AppState>()(
           settings: state.settings,
           hasOnboarded: state.hasOnboarded,
           weatherByCity: trimmedWeather,
+          notifiedAlertIds: state.notifiedAlertIds,
         };
       },
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         const rawSettings = (p.settings ?? {}) as Partial<Settings> & {
@@ -425,8 +444,12 @@ export const useAppStore = create<AppState>()(
         } = rawSettings;
         return {
           ...p,
+          notifiedAlertIds: Array.isArray(p.notifiedAlertIds)
+            ? p.notifiedAlertIds
+            : [],
           settings: {
             ...DEFAULT_SETTINGS,
+            enableNotifications: true,
             ...restSettings,
           },
         };

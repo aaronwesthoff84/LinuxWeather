@@ -15,6 +15,8 @@ export interface Settings {
   radarLayer: "precipitation" | "satellite";
   /** Show weather alerts banner. */
   showAlerts: boolean;
+  /** Send native desktop notifications for new weather alerts. */
+  enableNotifications: boolean;
   /** Show system tray icon. */
   showTray: boolean;
 }
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoDetectOnFirstLaunch: true,
   radarLayer: "precipitation",
   showAlerts: true,
+  enableNotifications: true,
   showTray: true,
 };
 
