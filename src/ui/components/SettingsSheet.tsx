@@ -343,6 +343,26 @@ export function SettingsSheet({ onClose }: Props) {
                 RainViewer
               </a>
             </Row>
+            <Row label="Map Tiles">
+              <a
+                className="settings-link"
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+              >
+                OpenStreetMap
+              </a>
+            </Row>
+            <Row label="Weather Alerts">
+              <a
+                className="settings-link"
+                href="https://www.weather.gov"
+                target="_blank"
+                rel="noreferrer"
+              >
+                NOAA / NWS
+              </a>
+            </Row>
             <Row label="Source">
               <a
                 className="settings-link"
