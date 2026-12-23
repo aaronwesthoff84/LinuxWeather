@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { City } from "../../data/types";
 import { searchCities } from "../../services/locationService";
 import { useAppStore } from "../../store/useAppStore";
+import { t } from "../strings";
 
 interface Props {
   onClose: () => void;
@@ -48,7 +49,7 @@ export function CitySearch({ onClose }: Props) {
         setError(
           err instanceof Error && err.message
             ? err.message
-            : "Could not reach the geocoding service."
+            : t("searchErrorFallback")
         );
       } finally {
         if (active) setLoading(false);
@@ -93,7 +94,7 @@ export function CitySearch({ onClose }: Props) {
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Add city"
+        aria-label={t("addCity")}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="search-input-wrap">
@@ -123,7 +124,7 @@ export function CitySearch({ onClose }: Props) {
             aria-activedescendant={
               activeIndex >= 0 ? `city-option-${activeIndex}` : undefined
             }
-            placeholder="Search for a city or airport"
+            placeholder={t("searchPlaceholder")}
             value={query}
             onChange={(e) => {
               const next = e.target.value;
@@ -137,12 +138,12 @@ export function CitySearch({ onClose }: Props) {
             }}
             onKeyDown={handleKeyDown}
           />
-          {loading && <span className="search-spinner" aria-label="Searching" />}
+          {loading && <span className="search-spinner" aria-label={t("searching")} />}
           {!loading && query.length > 0 && (
             <button
               type="button"
               className="search-clear"
-              aria-label="Clear search"
+              aria-label={t("clearSearch")}
               onClick={() => {
                 setQuery("");
                 setResults([]);
@@ -157,7 +158,7 @@ export function CitySearch({ onClose }: Props) {
         </div>
 
         <div className="search-results-wrap">
-          {loading && <div className="r-sub search-message">Searching…</div>}
+          {loading && <div className="r-sub search-message">{t("searching")}</div>}
           {!loading && error && (
             <div className="search-error" role="alert">
               <span>{error}</span>
@@ -166,12 +167,12 @@ export function CitySearch({ onClose }: Props) {
                 className="btn-retry"
                 onClick={() => setRetryTick((t) => t + 1)}
               >
-                Retry
+                {t("retry")}
               </button>
             </div>
           )}
           {!loading && !error && results.length > 0 && (
-            <div id={listboxId} role="listbox" aria-label="Search results">
+            <div id={listboxId} role="listbox" aria-label={t("searchResults")}>
               {results.map((c, idx) => (
                 <div
                   id={`city-option-${idx}`}
@@ -194,12 +195,12 @@ export function CitySearch({ onClose }: Props) {
             </div>
           )}
           {!loading && !error && query.trim().length >= 2 && results.length === 0 && (
-            <div className="r-sub search-message">No matches for “{query.trim()}”.</div>
+            <div className="r-sub search-message">{t("searchNoMatches", { query: query.trim() })}</div>
           )}
         </div>
 
         <button className="close" onClick={onClose}>
-          Close
+          {t("close")}
         </button>
       </div>
     </div>
