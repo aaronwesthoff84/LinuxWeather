@@ -33,10 +33,11 @@ export async function fetchUSAlerts(
   }
 
   const url = `https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`;
+  // User-Agent is a forbidden fetch header in browsers/webviews; packaged builds
+  // identify requests via `app.windows[0].userAgent` in src-tauri/tauri.conf.json.
   const res = await fetchWithTimeout(url, {
     headers: {
       Accept: "application/geo+json",
-      "User-Agent": "LinuxWeatherApp/1.1.0",
     },
     signal,
   });
