@@ -16,6 +16,7 @@ import { SettingsSheet } from "./ui/components/SettingsSheet";
 import { AnimatedBackground } from "./ui/components/AnimatedBackground";
 import { AlertBanner } from "./ui/components/AlertBanner";
 import { TrayPopup } from "./ui/components/TrayPopup";
+import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -179,14 +180,22 @@ export default function App() {
                     <DailyForecast weather={entry.data} surface={surface} />
                   </div>
                   <div className="forecast-col">
-                    {settings.showRadar && <RadarMap city={selectedCity} surface={surface} />}
+                    {settings.showRadar && (
+                      <ErrorBoundary scope="Radar Map" compact>
+                        <RadarMap city={selectedCity} surface={surface} />
+                      </ErrorBoundary>
+                    )}
                     <DetailGrid weather={entry.data} unit={settings.unit} surface={surface} />
                   </div>
                 </div>
               ) : (
                 <div className="forecast-col">
                   <HourlyStrip weather={entry.data} surface={surface} />
-                  {settings.showRadar && <RadarMap city={selectedCity} surface={surface} />}
+                  {settings.showRadar && (
+                    <ErrorBoundary scope="Radar Map" compact>
+                      <RadarMap city={selectedCity} surface={surface} />
+                    </ErrorBoundary>
+                  )}
                   <DailyForecast weather={entry.data} surface={surface} />
                   <DetailGrid weather={entry.data} unit={settings.unit} surface={surface} />
                 </div>

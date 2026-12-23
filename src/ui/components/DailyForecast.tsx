@@ -10,6 +10,16 @@ interface Props {
 
 export function DailyForecast({ weather, surface }: Props) {
   const days = weather.daily.slice(0, 10);
+  if (days.length === 0) {
+    return (
+      <section className="card daily fade-in" style={{ background: surface }}>
+        <div className="card-caption">📅 10-Day Forecast</div>
+        <div className="status" style={{ padding: "12px 0", fontSize: "13px" }}>
+          Forecast unavailable.
+        </div>
+      </section>
+    );
+  }
   const globalMin = Math.min(...days.map((d) => d.tempMin));
   const globalMax = Math.max(...days.map((d) => d.tempMax));
   const span = Math.max(1, globalMax - globalMin);
