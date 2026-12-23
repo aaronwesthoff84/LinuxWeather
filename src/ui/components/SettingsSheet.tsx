@@ -62,13 +62,13 @@ export function SettingsSheet({ onClose }: Props) {
             <ToggleRow
               label="Show Weather Alerts"
               hint="Surfaces active weather warnings from NOAA/NWS above the forecast."
-              checked={settings.showAlerts ?? true}
+              checked={settings.showAlerts}
               onChange={(v) => updateSettings({ showAlerts: v })}
             />
             <ToggleRow
               label="System Tray Icon"
               hint="Shows a quick weather glance icon in your desktop system tray or menu bar."
-              checked={settings.showTray ?? true}
+              checked={settings.showTray}
               onChange={(v) => updateSettings({ showTray: v })}
             />
             <ToggleRow

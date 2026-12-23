@@ -270,7 +270,33 @@ export const useAppStore = create<AppState>()(
         hasOnboarded: state.hasOnboarded,
         weatherByCity: state.weatherByCity,
       }),
-      version: 1,
+      version: 2,
+      migrate: (persisted) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        const rawSettings = (p.settings ?? {}) as Partial<Settings> & {
+          apiKey?: unknown;
+        };
+        const { apiKey: _droppedApiKey, ...restSettings } = rawSettings;
+        return {
+          ...p,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...restSettings,
+          },
+        };
+      },
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        const rawSettings = (p.settings ?? {}) as Partial<Settings>;
+        return {
+          ...current,
+          ...p,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...rawSettings,
+          },
+        };
+      },
     }
   )
 );
