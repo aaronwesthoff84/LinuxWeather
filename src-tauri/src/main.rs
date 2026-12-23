@@ -162,8 +162,33 @@ fn main() {
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                         let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.eval("window.__TRAY_TOGGLE_POPUP && window.__TRAY_TOGGLE_POPUP()");
+                        if let Some(popup) = app.get_webview_window("tray-popup") {
+                            if popup.is_visible().unwrap_or(false) {
+                                let _ = popup.hide();
+                            } else {
+                                let _ = popup.show();
+                                let _ = popup.set_focus();
+                            }
+                        } else if let Ok(popup) = tauri::WebviewWindowBuilder::new(
+                            app,
+                            "tray-popup",
+                            tauri::WebviewUrl::App("index.html?view=tray".into()),
+                        )
+                        .title("Weather Glance")
+                        .inner_size(340.0, 420.0)
+                        .decorations(false)
+                        .always_on_top(true)
+                        .skip_taskbar(true)
+                        .resizable(false)
+                        .focused(true)
+                        .build()
+                        {
+                            let popup_handle = popup.clone();
+                            popup.on_window_event(move |evt| {
+                                if let tauri::WindowEvent::Focused(false) = evt {
+                                    let _ = popup_handle.hide();
+                                }
+                            });
                         }
                     }
                 })
