@@ -59,7 +59,7 @@ export function TrayPopup({ onClose }: Props) {
               <div style={{ display: "flex", gap: "14px", overflowX: "auto", paddingBottom: "6px", scrollbarWidth: "none" }}>
                 {upcomingHours(entry.data, 12).map((h, i) => (
                   <div key={h.time} style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-                    <span style={{ fontSize: "12px", opacity: 0.8 }}>{hourLabel(h.time, i)}</span>
+                    <span style={{ fontSize: "12px", opacity: 0.8 }}>{hourLabel(h.time, i, entry.data!.timezone)}</span>
                     <span style={{ fontSize: "18px" }}>{glyphFor(h.weatherCode, h.isDay)}</span>
                     <span style={{ fontSize: "14px", fontWeight: 500 }}>{degrees(h.temperature)}</span>
                   </div>

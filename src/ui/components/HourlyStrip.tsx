@@ -54,40 +54,48 @@ export function HourlyStrip({ weather, surface }: Props) {
       <section className="card hourly fade-in" style={{ background: surface }}>
         <div className="card-caption">⏱ Hourly Forecast</div>
         <div className="hourly-wrap">
-          {!isAtStart && (
-            <button
-              className="scroll-arrow-btn left"
-              onClick={() => scroll("left")}
-              aria-label="Scroll left"
-            >
-              ‹
-            </button>
-          )}
-          <div className="hourly-track" ref={trackRef}>
-            {hours.map((h, i) => (
-              <div
-                className="hour-cell"
-                key={h.time}
-                onClick={() => setSelectedHour(h)}
-                style={{ cursor: "pointer" }}
-              >
-                <span className="h-label">{hourLabel(h.time, i)}</span>
-                <span className="h-glyph">{glyphFor(h.weatherCode, h.isDay)}</span>
-                <span className="h-temp">{degrees(h.temperature)}</span>
-                {h.precipProbability >= 20 && (
-                  <span className="h-pop">{h.precipProbability}%</span>
-                )}
+          {hours.length === 0 ? (
+            <div className="status" style={{ padding: "12px 0", fontSize: "13px" }}>
+              Forecast expired. Refresh to update.
+            </div>
+          ) : (
+            <>
+              {!isAtStart && (
+                <button
+                  className="scroll-arrow-btn left"
+                  onClick={() => scroll("left")}
+                  aria-label="Scroll left"
+                >
+                  ‹
+                </button>
+              )}
+              <div className="hourly-track" ref={trackRef}>
+                {hours.map((h, i) => (
+                  <div
+                    className="hour-cell"
+                    key={h.time}
+                    onClick={() => setSelectedHour(h)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
+                    <span className="h-glyph">{glyphFor(h.weatherCode, h.isDay)}</span>
+                    <span className="h-temp">{degrees(h.temperature)}</span>
+                    {h.precipProbability >= 20 && (
+                      <span className="h-pop">{h.precipProbability}%</span>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          {!isAtEnd && (
-            <button
-              className="scroll-arrow-btn right"
-              onClick={() => scroll("right")}
-              aria-label="Scroll right"
-            >
-              ›
-            </button>
+              {!isAtEnd && (
+                <button
+                  className="scroll-arrow-btn right"
+                  onClick={() => scroll("right")}
+                  aria-label="Scroll right"
+                >
+                  ›
+                </button>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -103,11 +111,13 @@ export function HourlyStrip({ weather, surface }: Props) {
                     weekday: "long",
                     month: "short",
                     day: "numeric",
+                    timeZone: weather.timezone,
                   })}
                   {" · "}
                   {new Date(selectedHour.time).toLocaleTimeString(undefined, {
                     hour: "numeric",
                     minute: "2-digit",
+                    timeZone: weather.timezone,
                   })}
                 </div>
                 <div className="hour-detail-temp-wrap">

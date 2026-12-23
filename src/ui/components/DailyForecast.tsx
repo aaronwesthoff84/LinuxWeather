@@ -22,7 +22,7 @@ export function DailyForecast({ weather, surface }: Props) {
         const width = ((d.tempMax - d.tempMin) / span) * 100;
         return (
           <div className="day-row" key={d.date}>
-            <span className="d-name">{weekdayLabel(d.date, i)}</span>
+            <span className="d-name">{weekdayLabel(d.date, i, weather.timezone)}</span>
             <span className="d-glyph">{glyphFor(d.weatherCode, true)}</span>
             <span className="d-low">{degrees(d.tempMin)}</span>
             <div className="range-track">

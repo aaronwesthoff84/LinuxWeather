@@ -35,8 +35,8 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         surface={surface}
         icon="🌅"
         caption="Sunrise"
-        value={today ? clockTime(today.sunrise) : "—"}
-        sub={today ? `Sunset: ${clockTime(today.sunset)}` : undefined}
+        value={today ? clockTime(today.sunrise, weather.timezone) : "—"}
+        sub={today ? `Sunset: ${clockTime(today.sunset, weather.timezone)}` : undefined}
       />
       <DetailCard
         surface={surface}

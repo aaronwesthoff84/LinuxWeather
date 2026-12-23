@@ -36,6 +36,7 @@ export async function fetchForecast(
     latitude: String(latitude),
     longitude: String(longitude),
     timezone: "auto",
+    timeformat: "unixtime",
     temperature_unit: unit,
     wind_speed_unit: windUnit,
     forecast_days: "10",
