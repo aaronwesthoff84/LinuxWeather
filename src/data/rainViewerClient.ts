@@ -4,6 +4,8 @@
 // The manifest returns a host + a list of frame paths. Tiles are then
 // requested as `{host}{path}/{size}/{z}/{x}/{y}/{color}/{options}.png`.
 
+import { fetchWithTimeout } from "./fetchWithTimeout";
+
 const MANIFEST_URL =
   "https://api.rainviewer.com/public/weather-maps.json";
 
@@ -25,9 +27,12 @@ export interface RawRainViewerManifest {
   };
 }
 
-export async function fetchRadarManifest(): Promise<RawRainViewerManifest> {
-  const res = await fetch(MANIFEST_URL, {
+export async function fetchRadarManifest(
+  signal?: AbortSignal
+): Promise<RawRainViewerManifest> {
+  const res = await fetchWithTimeout(MANIFEST_URL, {
     headers: { Accept: "application/json" },
+    signal,
   });
   if (!res.ok) {
     throw new Error(`RainViewer manifest failed (${res.status})`);

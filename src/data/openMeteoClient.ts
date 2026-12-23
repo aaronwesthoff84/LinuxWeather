@@ -2,6 +2,7 @@
 // Open-Meteo requires NO API key. To swap in a paid provider, change the
 // BASE_URL + pass through the apiKey argument (now wired up to settings).
 
+import { fetchWithTimeout } from "./fetchWithTimeout";
 import type {
   RawForecastResponse,
   RawGeocodeResponse,
@@ -11,14 +12,18 @@ import type {
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 
-async function getJson<T>(url: string, apiKey?: string): Promise<T> {
+async function getJson<T>(
+  url: string,
+  apiKey?: string,
+  signal?: AbortSignal
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (apiKey && apiKey.trim().length > 0) {
     // Generic Bearer auth — matches the most common paid provider pattern.
     // Adjust the header name if your provider uses something different.
     headers.Authorization = `Bearer ${apiKey.trim()}`;
   }
-  const res = await fetch(url, { headers });
+  const res = await fetchWithTimeout(url, { headers, signal });
   if (!res.ok) {
     throw new Error(`Request failed (${res.status}) for ${url}`);
   }
@@ -29,7 +34,8 @@ export async function fetchForecast(
   latitude: number,
   longitude: number,
   unit: TemperatureUnit,
-  apiKey?: string
+  apiKey?: string,
+  signal?: AbortSignal
 ): Promise<RawForecastResponse> {
   const windUnit = unit === "fahrenheit" ? "mph" : "kmh";
   const params = new URLSearchParams({
@@ -74,12 +80,14 @@ export async function fetchForecast(
   });
   return getJson<RawForecastResponse>(
     `${FORECAST_URL}?${params.toString()}`,
-    apiKey
+    apiKey,
+    signal
   );
 }
 
 export async function searchPlaces(
-  query: string
+  query: string,
+  signal?: AbortSignal
 ): Promise<RawGeocodeResponse> {
   const params = new URLSearchParams({
     name: query,
@@ -87,5 +95,9 @@ export async function searchPlaces(
     language: "en",
     format: "json",
   });
-  return getJson<RawGeocodeResponse>(`${GEOCODE_URL}?${params.toString()}`);
+  return getJson<RawGeocodeResponse>(
+    `${GEOCODE_URL}?${params.toString()}`,
+    undefined,
+    signal
+  );
 }

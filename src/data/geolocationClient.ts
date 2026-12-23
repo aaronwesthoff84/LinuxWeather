@@ -2,6 +2,8 @@
 // Strategy: browser Geolocation API first; if unavailable/denied, fall back
 // to a key-free IP lookup (ipapi.co).
 
+import { fetchWithTimeout } from "./fetchWithTimeout";
+
 export interface DetectedLocation {
   latitude: number;
   longitude: number;
@@ -27,9 +29,10 @@ function browserGeolocation(): Promise<DetectedLocation> {
   });
 }
 
-async function ipGeolocation(): Promise<DetectedLocation> {
-  const res = await fetch("https://ipapi.co/json/", {
+async function ipGeolocation(signal?: AbortSignal): Promise<DetectedLocation> {
+  const res = await fetchWithTimeout("https://ipapi.co/json/", {
     headers: { Accept: "application/json" },
+    signal,
   });
   if (!res.ok) throw new Error("IP geolocation failed");
   const data = (await res.json()) as {

@@ -24,9 +24,13 @@ function parseSeverity(s?: string): AlertSeverity {
   return "Minor";
 }
 
-export async function getActiveAlerts(lat: number, lon: number): Promise<WeatherAlert[]> {
+export async function getActiveAlerts(
+  lat: number,
+  lon: number,
+  signal?: AbortSignal
+): Promise<WeatherAlert[]> {
   try {
-    const raw = await fetchUSAlerts(lat, lon);
+    const raw = await fetchUSAlerts(lat, lon, signal);
     if (!raw.features || raw.features.length === 0) {
       return [];
     }
