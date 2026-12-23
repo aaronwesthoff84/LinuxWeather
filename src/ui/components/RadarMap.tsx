@@ -22,7 +22,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const tickRef = useRef<number | null>(null);
 
   const { settings, updateSettings } = useAppStore();
-  const radarLayer = settings.radarLayer || "precipitation";
+  const radarLayer = settings.radarLayer;
 
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [index, setIndex] = useState(0);
