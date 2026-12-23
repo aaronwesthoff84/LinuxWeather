@@ -47,6 +47,8 @@ export async function fetchForecast(
       "weather_code",
       "wind_speed_10m",
       "wind_direction_10m",
+      "wind_gusts_10m",
+      "cloud_cover",
       "surface_pressure",
     ].join(","),
     hourly: [
@@ -58,6 +60,11 @@ export async function fetchForecast(
       "relative_humidity_2m",
       "wind_speed_10m",
       "wind_direction_10m",
+      "wind_gusts_10m",
+      "visibility",
+      "cloud_cover",
+      "dew_point_2m",
+      "snowfall",
     ].join(","),
     daily: [
       "weather_code",
@@ -66,8 +73,10 @@ export async function fetchForecast(
       "sunrise",
       "sunset",
       "uv_index_max",
+      "uv_index_clear_sky_max",
       "precipitation_probability_max",
       "wind_speed_10m_max",
+      "wind_gusts_10m_max",
     ].join(","),
   });
   return getJson<RawForecastResponse>(

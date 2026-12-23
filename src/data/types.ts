@@ -30,6 +30,8 @@ export interface RawForecastResponse {
     weather_code: number;
     wind_speed_10m: number;
     wind_direction_10m: number;
+    wind_gusts_10m?: number;
+    cloud_cover?: number;
     surface_pressure: number;
   };
   hourly: {
@@ -42,6 +44,11 @@ export interface RawForecastResponse {
     relative_humidity_2m: number[];
     wind_speed_10m: number[];
     wind_direction_10m: number[];
+    wind_gusts_10m?: number[];
+    visibility?: number[];
+    cloud_cover?: number[];
+    dew_point_2m?: number[];
+    snowfall?: number[];
   };
   daily: {
     time: (string | number)[];
@@ -51,8 +58,10 @@ export interface RawForecastResponse {
     sunrise: (string | number)[];
     sunset: (string | number)[];
     uv_index_max: number[];
+    uv_index_clear_sky_max?: number[];
     precipitation_probability_max: number[];
     wind_speed_10m_max: number[];
+    wind_gusts_10m_max?: number[];
   };
 }
 
@@ -77,6 +86,10 @@ export interface CurrentConditions {
   weatherCode: number;
   windSpeed: number;
   windDirection: number;
+  windGusts?: number;
+  visibility?: number; // metres
+  cloudCover?: number; // %
+  dewPoint?: number;
   pressure: number;
 }
 
@@ -90,6 +103,11 @@ export interface HourlyPoint {
   humidity: number;
   windSpeed: number;
   windDirection: number;
+  windGusts?: number;
+  visibility?: number; // metres
+  cloudCover?: number; // %
+  dewPoint?: number;
+  snowfall?: number; // cm
 }
 
 export interface DailyPoint {
@@ -100,8 +118,10 @@ export interface DailyPoint {
   sunrise: string;
   sunset: string;
   uvIndexMax: number;
+  uvIndexClearSkyMax?: number;
   precipProbabilityMax: number;
   windMax: number;
+  windGustsMax?: number;
 }
 
 /** Fully normalized payload consumed by the UI layer. */
