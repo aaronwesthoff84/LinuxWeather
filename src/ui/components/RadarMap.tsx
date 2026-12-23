@@ -15,6 +15,8 @@ interface Props {
 const FRAME_INTERVAL_MS = 500;
 const ACTIVE_OPACITY = 0.7;
 
+const RAINVIEWER_MAX_NATIVE_ZOOM = 7;
+
 export function RadarMap({ city, surface, paused = false }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -30,6 +32,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [zoom, setZoom] = useState(7);
 
   // 1. Build / refresh the Leaflet map whenever the selected city changes.
   useEffect(() => {
@@ -48,9 +51,12 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       attribution:
         '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
       maxZoom: 11,
-      minZoom: 3,
+      minZoom: 4,
       className: "osm-base",
     }).addTo(map);
+
+    map.on("zoomend", () => setZoom(map.getZoom()));
+    setZoom(map.getZoom());
 
     L.control.zoom({ position: "topright" }).addTo(map);
     L.circleMarker([city.latitude, city.longitude], {
@@ -125,9 +131,9 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       const layer = L.tileLayer(f.tileUrlTemplate, {
         opacity: 0,
         zIndex: 5,
-        crossOrigin: true,
+        maxNativeZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
         maxZoom: 11,
-        minZoom: 3,
+        minZoom: 4,
         updateWhenIdle: false,
         updateWhenZooming: true,
         keepBuffer: 16,
@@ -202,6 +208,11 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       {fallbackWarning && (
         <div style={{ padding: "0 16px", fontSize: "12px", color: "#ffd75e", marginBottom: "4px" }}>
           ⚠️ {fallbackWarning}
+        </div>
+      )}
+      {zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
+        <div style={{ padding: "0 16px", fontSize: "12px", color: "rgba(255,255,255,0.75)", marginBottom: "4px" }}>
+          Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier); overlay is scaled.
         </div>
       )}
       <div className="radar-map-wrap">
