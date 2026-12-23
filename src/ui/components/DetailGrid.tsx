@@ -1,4 +1,5 @@
 import type { NormalizedWeather } from "../../data/types";
+import type { AirQuality } from "../../services/airQualityService";
 import { DetailCard } from "./DetailCard";
 import {
   degrees,
@@ -16,10 +17,11 @@ import {
 
 interface Props {
   weather: NormalizedWeather;
+  airQuality?: AirQuality | null;
   surface: string;
 }
 
-export function DetailGrid({ weather, surface }: Props) {
+export function DetailGrid({ weather, airQuality, surface }: Props) {
   const { current, daily } = weather;
   const today = daily[0];
   const uv = today?.uvIndexMax ?? 0;
@@ -118,6 +120,18 @@ export function DetailGrid({ weather, surface }: Props) {
         value={`${Math.round(current.pressure)}`}
         sub={`hPa · ${pressureLabel(current.pressure)}`}
         severity={(current.pressure - 980) / (1050 - 980)}
+      />
+      <DetailCard
+        surface={surface}
+        icon="🍃"
+        caption="Air Quality"
+        value={airQuality ? `${airQuality.usAqi}` : "—"}
+        sub={
+          airQuality
+            ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
+            : "Loading…"
+        }
+        severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
       />
     </section>
   );
