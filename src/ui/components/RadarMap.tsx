@@ -23,8 +23,8 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const layersRef = useRef<L.TileLayer[]>([]);
   const tickRef = useRef<number | null>(null);
 
-  const { settings, updateSettings } = useAppStore();
-  const radarLayer = settings.radarLayer;
+  const radarLayer = useAppStore((s) => s.settings.radarLayer);
+  const updateSettings = useAppStore((s) => s.updateSettings);
 
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [index, setIndex] = useState(0);
