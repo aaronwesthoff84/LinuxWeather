@@ -1226,3 +1226,77 @@ body.reduced-motion .fade-in { animation: none; }
 .toast-dismiss-btn:hover {
   color: var(--text-primary);
 }
+
+/* ── CitySearch redesign (#53) ── */
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-wrap input {
+  padding-left: 38px;
+  padding-right: 38px;
+  width: 100%;
+}
+
+.search-input-wrap input::-webkit-search-cancel-button,
+.search-input-wrap input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.search-clear:hover {
+  color: var(--text-primary);
+}
+
+.search-spinner {
+  position: absolute;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--surface-hover);
+  border-top-color: var(--accent);
+  animation: search-spin 0.7s linear infinite;
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.search-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--accent-danger);
+  text-align: center;
+}
+
+.result--active {
+  background: var(--surface-hover);
+}
