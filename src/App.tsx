@@ -20,6 +20,7 @@ import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { ToastContainer } from "./ui/components/ToastContainer";
 import { useToastStore } from "./store/useToastStore";
 import { SkeletonDashboard } from "./ui/components/SkeletonDashboard";
+import { Icon } from "./ui/components/Icon";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -180,9 +181,31 @@ export default function App() {
       {scene && <AnimatedBackground scene={scene} reducedMotion={settings.reducedMotion} />}
       <div className="app-shell">
         <div className="topbar">
-          <button onClick={handleDetect} disabled={detecting}>{detecting ? "Locating…" : "📍"}</button>
-          <button onClick={() => setSettingsOpen(true)} aria-label="Settings">⚙</button>
-          <button onClick={() => setSearchOpen(true)}>＋</button>
+          <button
+            type="button"
+            onClick={handleDetect}
+            disabled={detecting}
+            aria-label={detecting ? "Locating" : "Detect current location"}
+            title="Detect current location"
+          >
+            {detecting ? "Locating…" : <Icon name="location" size={18} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Settings"
+            title="Settings"
+          >
+            <Icon name="settings" size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Add city"
+            title="Add city"
+          >
+            <Icon name="plus" size={18} />
+          </button>
         </div>
         <CityTabs />
         <div className="scroll-area">
@@ -202,7 +225,7 @@ export default function App() {
                 className="btn-primary"
                 onClick={() => setSearchOpen(true)}
               >
-                ＋ Add city
+                <Icon name="plus" size={16} /> Add city
               </button>
             </div>
           )}
