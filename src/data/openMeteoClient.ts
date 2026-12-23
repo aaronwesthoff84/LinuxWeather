@@ -3,11 +3,7 @@
 // on the Tauri/Rust side rather than storing it in client settings.
 
 import { fetchWithTimeout } from "./fetchWithTimeout";
-import type {
-  RawForecastResponse,
-  RawGeocodeResponse,
-  TemperatureUnit,
-} from "./types";
+import type { RawForecastResponse, RawGeocodeResponse } from "./types";
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
@@ -26,17 +22,15 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 export async function fetchForecast(
   latitude: number,
   longitude: number,
-  unit: TemperatureUnit,
   signal?: AbortSignal
 ): Promise<RawForecastResponse> {
-  const windUnit = unit === "fahrenheit" ? "mph" : "kmh";
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
     timezone: "auto",
     timeformat: "unixtime",
-    temperature_unit: unit,
-    wind_speed_unit: windUnit,
+    temperature_unit: "fahrenheit",
+    wind_speed_unit: "mph",
     forecast_days: "10",
     current: [
       "temperature_2m",

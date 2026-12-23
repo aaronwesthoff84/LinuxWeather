@@ -15,7 +15,7 @@ describe("weatherService", () => {
       forecastFixture as RawForecastResponse
     );
 
-    const w = await getWeather(35.6762, 139.6503, "fahrenheit");
+    const w = await getWeather(35.6762, 139.6503);
     expect(w.timezone).toBe("Asia/Tokyo");
     expect(w.current.time).toBe("2024-05-01T12:00:00.000Z");
     expect(w.current.isDay).toBe(false);
@@ -33,7 +33,7 @@ describe("weatherService", () => {
       forecastFixture as RawForecastResponse
     );
 
-    const w = await getWeather(35.6762, 139.6503, "fahrenheit");
+    const w = await getWeather(35.6762, 139.6503);
     const hours = upcomingHours(w, 24);
     expect(hours[0]?.time).toBe("2024-05-01T11:00:00.000Z");
   });
@@ -45,7 +45,7 @@ describe("weatherService", () => {
       forecastFixture as RawForecastResponse
     );
 
-    const w = await getWeather(35.6762, 139.6503, "fahrenheit");
+    const w = await getWeather(35.6762, 139.6503);
     expect(upcomingHours(w, 24)).toEqual([]);
   });
 
@@ -53,6 +53,6 @@ describe("weatherService", () => {
     vi.spyOn(openMeteoClient, "fetchForecast").mockResolvedValue(
       {} as RawForecastResponse
     );
-    await expect(getWeather(0, 0, "fahrenheit")).rejects.toThrow(/incomplete/i);
+    await expect(getWeather(0, 0)).rejects.toThrow(/incomplete/i);
   });
 });

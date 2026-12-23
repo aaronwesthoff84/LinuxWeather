@@ -98,7 +98,7 @@ export default function App() {
         // Not running in Tauri context, ignore
       }
     }
-  }, [entry?.status, entry?.data, settings.showTray, selectedCity?.id, settings.unit]);
+  }, [entry?.status, entry?.data, settings.showTray, selectedCity?.id]);
 
   useEffect(() => {
     if (onboardingRan.current) return;
@@ -264,7 +264,7 @@ export default function App() {
                         <RadarMap city={selectedCity} surface={surface} />
                       </ErrorBoundary>
                     )}
-                    <DetailGrid weather={entry.data} unit={settings.unit} surface={surface} />
+                    <DetailGrid weather={entry.data} surface={surface} />
                   </div>
                 </div>
               ) : (
@@ -276,7 +276,7 @@ export default function App() {
                     </ErrorBoundary>
                   )}
                   <DailyForecast weather={entry.data} surface={surface} />
-                  <DetailGrid weather={entry.data} unit={settings.unit} surface={surface} />
+                  <DetailGrid weather={entry.data} surface={surface} />
                 </div>
               )}
             </>

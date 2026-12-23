@@ -1,11 +1,7 @@
 // ── SERVICE LAYER: orchestrates data fetch + normalization ──
 
 import { fetchForecast } from "../data/openMeteoClient";
-import type {
-  NormalizedWeather,
-  RawForecastResponse,
-  TemperatureUnit,
-} from "../data/types";
+import type { NormalizedWeather, RawForecastResponse } from "../data/types";
 
 function toIsoUtc(value: string | number, utcOffsetSeconds = 0): string {
   if (typeof value === "number") {
@@ -114,9 +110,8 @@ export function upcomingHours(
 export async function getWeather(
   latitude: number,
   longitude: number,
-  unit: TemperatureUnit,
   signal?: AbortSignal
 ): Promise<NormalizedWeather> {
-  const raw = await fetchForecast(latitude, longitude, unit, signal);
+  const raw = await fetchForecast(latitude, longitude, signal);
   return normalize(raw);
 }

@@ -133,5 +133,3 @@ export interface NormalizedWeather {
   todayHigh: number;
   todayLow: number;
 }
-
-export type TemperatureUnit = "celsius" | "fahrenheit";
