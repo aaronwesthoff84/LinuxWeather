@@ -6,6 +6,27 @@ import type { City, NormalizedWeather } from "../data/types";
 import { DEFAULT_SETTINGS, type Settings } from "../services/settingsService";
 import { getWeather } from "../services/weatherService";
 import { getActiveAlerts, type WeatherAlert } from "../services/alertService";
+import { isAbortError } from "../data/fetchWithTimeout";
+
+// In-flight request tracking (module-level so it is never persisted).
+const weatherControllers = new Map<string, AbortController>();
+const weatherSeq = new Map<string, number>();
+const alertControllers = new Map<string, AbortController>();
+const alertSeq = new Map<string, number>();
+
+function abortCityRequests(id: string): void {
+  weatherControllers.get(id)?.abort();
+  weatherControllers.delete(id);
+  alertControllers.get(id)?.abort();
+  alertControllers.delete(id);
+}
+
+function abortAllRequests(): void {
+  for (const c of weatherControllers.values()) c.abort();
+  weatherControllers.clear();
+  for (const c of alertControllers.values()) c.abort();
+  alertControllers.clear();
+}
 
 export interface WeatherEntry {
   status: "idle" | "loading" | "ready" | "error";
@@ -54,7 +75,8 @@ export const useAppStore = create<AppState>()(
         void get().loadWeather(city.id, true);
       },
 
-      removeCity: (id) =>
+      removeCity: (id) => {
+        abortCityRequests(id);
         set((s) => {
           const cities = s.cities.filter((c) => c.id !== id);
           const selectedId =
@@ -64,7 +86,8 @@ export const useAppStore = create<AppState>()(
           const alertsByCity = { ...s.alertsByCity };
           delete alertsByCity[id];
           return { cities, selectedId, weatherByCity, alertsByCity };
-        }),
+        });
+      },
 
       selectCity: (id) => {
         set({ selectedId: id });
@@ -99,13 +122,36 @@ export const useAppStore = create<AppState>()(
       loadAlerts: async (id) => {
         const city = get().cities.find((c) => c.id === id);
         if (!city || !get().settings.showAlerts) return;
+
+        alertControllers.get(id)?.abort();
+        const controller = new AbortController();
+        alertControllers.set(id, controller);
+        const seq = (alertSeq.get(id) ?? 0) + 1;
+        alertSeq.set(id, seq);
+
         try {
-          const alerts = await getActiveAlerts(city.latitude, city.longitude);
+          const alerts = await getActiveAlerts(
+            city.latitude,
+            city.longitude,
+            controller.signal
+          );
+          if (
+            controller.signal.aborted ||
+            alertSeq.get(id) !== seq ||
+            !get().cities.some((c) => c.id === id)
+          ) {
+            return;
+          }
           set((s) => ({
             alertsByCity: { ...s.alertsByCity, [id]: alerts },
           }));
-        } catch (_) {
+        } catch (err) {
+          if (isAbortError(err)) return;
           // Silent fallback
+        } finally {
+          if (alertControllers.get(id) === controller) {
+            alertControllers.delete(id);
+          }
         }
       },
 
@@ -117,7 +163,12 @@ export const useAppStore = create<AppState>()(
         const now = Date.now();
 
         // If not forcing, and we have ready data fetched within the last 2 minutes, skip
-        if (!force && currentEntry?.status === "ready" && currentEntry.lastUpdated && now - currentEntry.lastUpdated < 2 * 60 * 1000) {
+        if (
+          !force &&
+          currentEntry?.status === "ready" &&
+          currentEntry.lastUpdated &&
+          now - currentEntry.lastUpdated < 2 * 60 * 1000
+        ) {
           void get().loadAlerts(id);
           return;
         }
@@ -127,6 +178,12 @@ export const useAppStore = create<AppState>()(
           void get().loadAlerts(id);
           return;
         }
+
+        weatherControllers.get(id)?.abort();
+        const controller = new AbortController();
+        weatherControllers.set(id, controller);
+        const seq = (weatherSeq.get(id) ?? 0) + 1;
+        weatherSeq.set(id, seq);
 
         set((s) => ({
           weatherByCity: {
@@ -141,8 +198,16 @@ export const useAppStore = create<AppState>()(
             city.latitude,
             city.longitude,
             unit,
-            apiKey || undefined
+            apiKey || undefined,
+            controller.signal
           );
+          if (
+            controller.signal.aborted ||
+            weatherSeq.get(id) !== seq ||
+            !get().cities.some((c) => c.id === id)
+          ) {
+            return;
+          }
           set((s) => ({
             weatherByCity: {
               ...s.weatherByCity,
@@ -150,6 +215,14 @@ export const useAppStore = create<AppState>()(
             },
           }));
         } catch (e) {
+          if (
+            isAbortError(e) ||
+            controller.signal.aborted ||
+            weatherSeq.get(id) !== seq ||
+            !get().cities.some((c) => c.id === id)
+          ) {
+            return;
+          }
           set((s) => ({
             weatherByCity: {
               ...s.weatherByCity,
@@ -162,9 +235,15 @@ export const useAppStore = create<AppState>()(
               },
             },
           }));
+        } finally {
+          if (weatherControllers.get(id) === controller) {
+            weatherControllers.delete(id);
+          }
         }
 
-        void get().loadAlerts(id);
+        if (get().cities.some((c) => c.id === id) && weatherSeq.get(id) === seq) {
+          void get().loadAlerts(id);
+        }
       },
 
       refreshAll: async (force = false) => {
@@ -172,6 +251,9 @@ export const useAppStore = create<AppState>()(
       },
 
       resetAll: () => {
+        abortAllRequests();
+        weatherSeq.clear();
+        alertSeq.clear();
         set({
           cities: [],
           selectedId: null,
