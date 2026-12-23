@@ -7,11 +7,27 @@ import type {
   TemperatureUnit,
 } from "../data/types";
 
+function toIsoUtc(value: string | number, utcOffsetSeconds = 0): string {
+  if (typeof value === "number") {
+    return new Date(value * 1000).toISOString();
+  }
+  // If string already includes a timezone designator (Z or ±HH:MM), parse directly.
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(value)) {
+    return new Date(value).toISOString();
+  }
+  // Otherwise treat naive Open-Meteo timestamp as city-local time and apply offset.
+  const hasTime = value.includes("T");
+  const asUtcMs = Date.parse(hasTime ? `${value}Z` : `${value}T00:00:00Z`);
+  if (Number.isNaN(asUtcMs)) return value;
+  return new Date(asUtcMs - utcOffsetSeconds * 1000).toISOString();
+}
+
 function normalize(raw: RawForecastResponse): NormalizedWeather {
   const c = raw.current;
+  const offset = raw.utc_offset_seconds ?? 0;
 
   const hourly = raw.hourly.time.map((time, i) => ({
-    time,
+    time: toIsoUtc(time, offset),
     temperature: raw.hourly.temperature_2m[i],
     weatherCode: raw.hourly.weather_code[i],
     isDay: raw.hourly.is_day[i] === 1,
@@ -23,12 +39,12 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
   }));
 
   const daily = raw.daily.time.map((date, i) => ({
-    date,
+    date: toIsoUtc(date, offset),
     weatherCode: raw.daily.weather_code[i],
     tempMax: raw.daily.temperature_2m_max[i],
     tempMin: raw.daily.temperature_2m_min[i],
-    sunrise: raw.daily.sunrise[i],
-    sunset: raw.daily.sunset[i],
+    sunrise: toIsoUtc(raw.daily.sunrise[i], offset),
+    sunset: toIsoUtc(raw.daily.sunset[i], offset),
     uvIndexMax: raw.daily.uv_index_max[i],
     precipProbabilityMax: raw.daily.precipitation_probability_max[i] ?? 0,
     windMax: raw.daily.wind_speed_10m_max[i],
@@ -37,7 +53,7 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
   return {
     timezone: raw.timezone,
     current: {
-      time: c.time,
+      time: toIsoUtc(c.time, offset),
       temperature: c.temperature_2m,
       feelsLike: c.apparent_temperature,
       humidity: c.relative_humidity_2m,
@@ -60,13 +76,11 @@ export function upcomingHours(
   count = 24
 ): NormalizedWeather["hourly"] {
   const now = Date.now();
-  const startIdx = Math.max(
-    0,
-    weather.hourly.findIndex(
-      (h) => new Date(h.time).getTime() >= now - 3600_000
-    )
+  const idx = weather.hourly.findIndex(
+    (h) => new Date(h.time).getTime() >= now - 3600_000
   );
-  return weather.hourly.slice(startIdx, startIdx + count);
+  if (idx === -1) return [];
+  return weather.hourly.slice(idx, idx + count);
 }
 
 export async function getWeather(

@@ -19,8 +19,9 @@ export interface RawGeocodeResponse {
 /** Raw Open-Meteo forecast response (only fields we request). */
 export interface RawForecastResponse {
   timezone: string;
+  utc_offset_seconds?: number;
   current: {
-    time: string;
+    time: string | number;
     temperature_2m: number;
     relative_humidity_2m: number;
     apparent_temperature: number;
@@ -32,7 +33,7 @@ export interface RawForecastResponse {
     surface_pressure: number;
   };
   hourly: {
-    time: string[];
+    time: (string | number)[];
     temperature_2m: number[];
     weather_code: number[];
     is_day: (0 | 1)[];
@@ -43,12 +44,12 @@ export interface RawForecastResponse {
     wind_direction_10m: number[];
   };
   daily: {
-    time: string[];
+    time: (string | number)[];
     weather_code: number[];
     temperature_2m_max: number[];
     temperature_2m_min: number[];
-    sunrise: string[];
-    sunset: string[];
+    sunrise: (string | number)[];
+    sunset: (string | number)[];
     uv_index_max: number[];
     precipitation_probability_max: number[];
     wind_speed_10m_max: number[];

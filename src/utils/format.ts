@@ -1,23 +1,36 @@
 // Small presentation helpers (no business logic).
 
-export function hourLabel(iso: string, index: number): string {
+export function hourLabel(
+  iso: string,
+  index: number,
+  timeZone?: string
+): string {
   if (index === 0) return "Now";
   const d = new Date(iso);
-  let h = d.getHours();
-  const ampm = h >= 12 ? "PM" : "AM";
-  h = h % 12 || 12;
-  return `${h} ${ampm}`;
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    hour12: true,
+    ...(timeZone ? { timeZone } : {}),
+  }).format(d);
 }
 
-export function weekdayLabel(iso: string, index: number): string {
+export function weekdayLabel(
+  iso: string,
+  index: number,
+  timeZone?: string
+): string {
   if (index === 0) return "Today";
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
+  return new Date(iso).toLocaleDateString(undefined, {
+    weekday: "short",
+    ...(timeZone ? { timeZone } : {}),
+  });
 }
 
-export function clockTime(iso: string): string {
+export function clockTime(iso: string, timeZone?: string): string {
   return new Date(iso).toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
+    ...(timeZone ? { timeZone } : {}),
   });
 }
 
