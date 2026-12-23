@@ -1,72 +1,88 @@
-# Weather — iOS-style Weather app for Linux, macOS, and Windows
+# Weather
 
-A pixel-faithful clone of the iOS 17+ / macOS Sonoma+ Weather app, built for
-Linux desktops (primary target) with cross-platform support via Tauri 2.
-Free **Open-Meteo** data (no API key required). Tauri 2 + React + TypeScript,
-layered architecture (UI / service / data).
+An iOS-style desktop weather app built for Linux (primary target) with cross-platform support through Tauri 2, React, and TypeScript. It uses free Open-Meteo data and requires no API key.
+
+![LinuxWeather desktop dashboard](docs/screenshot-desktop.png)
 
 ## Features
 
-- Hero header with current temperature, condition, and today's H/L
-- Condition + day/night aware animated gradient background with rain/snow particles
-- Horizontally scrolling hourly forecast (24 h) with precipitation probability
-- 10-day forecast with range bars between the global low/high
-- Detail grid: UV, Sunrise/Sunset, Wind, Precipitation, Feels Like, Humidity, Visibility, Pressure
-- **Live precipitation radar map** (RainViewer + Leaflet)
-- Search & add multiple cities, switch between them, detect current location
-- °C / °F toggle (auto-refreshes all cities)
-- **Settings page** with persistent storage (localStorage)
-- **Wayland-compatible out of the box** (see [Wayland support](#wayland-support))
-- **Responsive layout**: sidebar navigation on desktop (≥900px), stacked mobile layout below
+- Hero header with current temperature (°F), condition glyph, today's H/L, city-local sunrise/sunset, and a clickable refresh status with stale-data indicator
+- Condition- and day/night-aware animated gradient background with rain and snow particles (respects reduced motion)
+- Horizontally scrolling 24-hour forecast with an inline SVG temperature sparkline, 2-hour precipitation nowcast chart, precipitation probability, and an hour detail sheet
+- 10-day forecast with temperature range bars scaled across the global low and high
+- Detail grid with UV index, Sunrise/Sunset (day length and golden hour), Moon Phase, Wind, Wind Gusts, Cloud Cover, Precipitation, Feels Like, Humidity (with dew point), Visibility, Pressure, and Air Quality (US AQI with severity bar)
+- Live precipitation and satellite infrared radar map (RainViewer + Leaflet) with playback controls and fullscreen mode
+- NOAA/NWS active weather alerts banner (United States only)
+- System tray icon with live temperature readout and a standalone quick-glance popup window
+- City manager: search and add cities, add by coordinates, rename, pin favorites, reorder, remove with Undo toast, detect current location, and switch via city pills
+- Offline-first trimmed `localStorage` cache with automatic retry when back online
+- Settings sheet persisted to `localStorage`
+- Automatic Wayland compatibility workarounds (see [Wayland support](#wayland-support))
+- Responsive layout: two-column forecast grid at ≥1100 px (stacked below), and a detail grid that reflows from 2 to 3 to 4 columns
 
 ## Architecture
 
 ```
-src/         # ── FRONTEND (TypeScript / React) ──
+src/         # Frontend (TypeScript / React)
   data/        # HTTP clients + types/normalization (no React)
-  services/    # weather, location, units, gradient/scene, settings, radar
-  store/       # zustand state with persist middleware
+  services/    # weather, location, air quality, astronomy, cache, units, scene, settings, radar
+  store/       # Zustand state with versioned persist middleware + toast store
   utils/       # formatting helpers
   ui/          # components + design tokens
   assets/      # SVG icons / branding
-src-tauri/   # ── NATIVE SHELL (Rust / Tauri 2) ──
+src-tauri/   # Native shell (Rust / Tauri 2)
 scripts/     # launcher helpers
 packaging/   # .desktop file + distro packaging assets
+docs/        # screenshots and documentation assets
 ```
 
-UI → Service → Data only. No `fetch` calls in the UI layer.
+Layer direction is UI -> Service -> Data. No `fetch` calls belong in the UI layer.
 
-## Data source
+## Data sources and attribution
 
-- **Forecast:** `https://api.open-meteo.com/v1/forecast` (current, hourly, 10-day)
-- **Geocoding:** `https://geocoding-api.open-meteo.com/v1/search`
-- **IP fallback (location detect):** `https://ipapi.co/json/`
-- **Radar tiles:** `https://api.rainviewer.com` + `https://tilecache.rainviewer.com`
+| Service | Used for | Attribution / terms | Notes |
+| --- | --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com) | Forecasts, geocoding, air quality | Attribution expected on the free tier | No API key required; free-tier rate limits apply |
+| [RainViewer](https://rainviewer.com) | Precipitation radar and satellite infrared tiles | Attribution displayed in the map footer | Free tier caps native radar tiles at zoom 7 |
+| [NOAA / NWS](https://www.weather.gov) | Active weather alerts | Attribution displayed in Settings | United States only; requires an identifying `User-Agent` |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Radar basemap tiles | `© OpenStreetMap` displayed in the map footer | Uses an identifying `User-Agent` per tile usage policy |
+| [ipapi.co](https://ipapi.co) | IP-based location fallback | Used only when browser geolocation is unavailable | Free-tier rate limits apply |
 
-To swap in a paid provider, change the URL + pass your API key in Settings.
+The app displays temperatures in Fahrenheit (°F) only and does not use or accept API keys.
 
 ## Quick start
 
-> **Security Note:** `npm run dev:vite` binds to `0.0.0.0` (all interfaces) by default (`host: true`), making the dev server visible to all devices on the same WiFi/local network. This is convenient for testing on phones/other devices on trusted networks, but should not be used on public or shared untrusted networks.
+> Security note: `npm run dev:vite` binds to `0.0.0.0` (`host: true`), making the dev server visible to devices on the same local network. Use it only on trusted networks.
 
 ```bash
-# Clone
 git clone https://github.com/aaronwesthoff84/LinuxWeather.git
 cd LinuxWeather
 
 # Install dependencies
 npm install
 
-# Run in development (web view in browser)
+# Run in the browser
 npm run dev:vite
 
-# Run native desktop window (requires Rust — see below)
+# Run the native desktop window (requires Rust)
 npm run dev
+```
+
+### Verification commands
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build:vite
+cd src-tauri && cargo check
 ```
 
 ## Prerequisites
 
 ### Linux (primary target)
+
+Build dependencies:
 
 ```bash
 # Ubuntu / Debian
@@ -83,20 +99,22 @@ sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
   libayatana-appindicator librsvg
 ```
 
+Runtime dependencies (for packaged `.deb` installs on Ubuntu / Debian):
+
+- `libwebkit2gtk-4.1-0`
+- `libgtk-3-0`
+
 ### macOS
 
 ```bash
-# Xcode Command Line Tools (or full Xcode)
 xcode-select --install
-
-# Rust (required for Tauri native window)
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
 ```
 
 ### Windows
 
-Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the **Desktop development with C++** workload, then install Rust via [rustup](https://rustup.rs/).
+Install Visual Studio Build Tools with the "Desktop development with C++" workload, then install Rust via [rustup](https://rustup.rs/).
 
 ## Build a distributable
 
@@ -105,32 +123,28 @@ npm run build
 ```
 
 Outputs per platform:
-- **Linux:** `src-tauri/target/release/bundle/appimage/*.AppImage`, `.deb`
-- **macOS:** `src-tauri/target/release/bundle/dmg/*.dmg`
-- **Windows:** `src-tauri/target/release/bundle/msi/*.msi`, `.exe`
+
+- Linux: `src-tauri/target/release/bundle/appimage/*.AppImage`, `.deb`
+- macOS: `src-tauri/target/release/bundle/dmg/*.dmg`
+- Windows: `src-tauri/target/release/bundle/msi/*.msi`, `.exe`
 
 ## Wayland support
 
-Tauri uses **WebKitGTK**, which has known rendering issues on Wayland
-(GNOME 45+, KDE 6+, Sway, Hyprland) caused by its default DMABUF renderer.
-Symptoms: black window, flickering, crashes, blurry text.
+Tauri uses WebKitGTK, which can show rendering issues on Wayland (GNOME 45+, KDE 6+, Sway, Hyprland) because of its default DMABUF renderer. Symptoms include a black window, flickering, crashes, or blurry text.
 
 ### Automatic fix
 
-The Rust shell sets three environment variables at process start
-(`src-tauri/src/main.rs`), before the webview initializes:
+The Rust shell sets three environment variables in `src-tauri/src/main.rs` before the webview initializes:
 
-| Variable | Value | Why |
-|---|---|---|
-| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Disables the broken DMABUF path on WebKitGTK 2.42+ |
+| Variable | Value | Purpose |
+| --- | --- | --- |
+| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Disables the DMABUF path on WebKitGTK 2.42+ |
 | `WEBKIT_DISABLE_COMPOSITING_MODE` | `1` | Fallback for older WebKitGTK on Ubuntu 22.04 / Debian stable |
-| `__GL_GSYNC_ALLOWED` | `0`` | Stops NVIDIA + Wayland frame-pacing stutter |
+| `__GL_GSYNC_ALLOWED` | `0` | Reduces NVIDIA + Wayland frame-pacing stutter |
 
-These are only applied if the user hasn't already set them, and the entire
-fixup pass can be disabled by exporting `WEATHER_APP_NO_FIXUPS=1` before
-launch.
+These values are only set if you have not already overridden them. Export `WEATHER_APP_NO_FIXUPS=1` before launch to skip all automatic fixups.
 
-If you also need to fall back from Wayland to XWayland on a specific machine:
+To force XWayland on a specific machine:
 
 ```bash
 GDK_BACKEND=x11 weather-app
@@ -138,42 +152,54 @@ GDK_BACKEND=x11 weather-app
 
 ### Desktop launcher (.desktop entry)
 
-`packaging/weather-app.desktop` provides a working `[Desktop Entry]` that
-applies the same env vars when launched from the GNOME Activities overview,
-KDE app menu, etc. Install it system-wide with:
+Install `packaging/weather-app.desktop` system-wide:
 
 ```bash
 sudo install -Dm644 packaging/weather-app.desktop \
-    /usr/share/applications/weather-app.desktop
+  /usr/share/applications/weather-app.desktop
 ```
 
-…or per-user:
+Or per user:
 
 ```bash
 install -Dm644 packaging/weather-app.desktop \
-    ~/.local/share/applications/weather-app.desktop
+  ~/.local/share/applications/weather-app.desktop
 update-desktop-database ~/.local/share/applications
 ```
 
-### Verifying which display server you're on
+### Checking your display server
 
 ```bash
-echo "$XDG_SESSION_TYPE"        # 'wayland' or 'x11'
-echo "$WAYLAND_DISPLAY"         # set on Wayland, unset on X11
+echo "$XDG_SESSION_TYPE"   # 'wayland' or 'x11'
+echo "$WAYLAND_DISPLAY"    # set on Wayland, unset on X11
 ```
 
 ## Settings
 
-All settings are persisted to `localStorage` (survives app restarts):
+Settings and saved cities are persisted to `localStorage` across restarts (with trimmed weather cache data to avoid quota errors).
 
 | Setting | Default | Description |
-|---|---|---|
-| Temperature unit | °F | °C / °F toggle |
-| Reduced motion | Off | Disables animated background + particles |
-| Show radar | On | Toggles the precipitation radar card |
-| Auto-refresh | 15 min | Background refresh interval (off / 5 / 15 / 30 / 60 min) |
-| Auto-detect on first launch | On | Detects your location automatically when the app has no cities |
-| API key | (empty) | Optional — only needed if you swap in a paid provider |
+| --- | --- | --- |
+| Reduced motion (`reducedMotion`) | Off | Disables the animated background and weather particles |
+| Show radar (`showRadar`) | On | Toggles the precipitation radar card |
+| Radar layer (`radarLayer`) | `precipitation` | Switches between `precipitation` and `satellite` infrared tiles |
+| Show weather alerts (`showAlerts`) | On | Shows active NOAA/NWS weather alerts (US only) above the forecast |
+| System tray icon (`showTray`) | On | Shows the weather icon and live temperature in the desktop tray |
+| Auto-refresh (`autoRefreshMinutes`) | `15` min | Background refresh interval: `0` (Off), `5`, `15`, `30`, or `60` min |
+| Detect location on first launch (`autoDetectOnFirstLaunch`) | On | Attempts to detect your location when no cities are saved |
+
+Temperature units are fixed to Fahrenheit (°F) and there is no API key setting.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Radar overlay looks blurry or disappears when zoomed in | RainViewer's free tier caps native radar tiles at zoom 7 | Zoom out to level 7 or lower; the map shows a notice when zoomed past the cap |
+| Weather alerts never appear | NWS only covers US locations, or alerts are toggled off | Check that the selected city is in the US and "Show Weather Alerts" is enabled in Settings |
+| Window is black, flickers, or crashes on Wayland | WebKitGTK DMABUF or compositing conflict | Keep default fixups enabled (do not set `WEATHER_APP_NO_FIXUPS=1`), or launch with `GDK_BACKEND=x11` |
+| Location detection picks the wrong city | Browser geolocation is unavailable and `ipapi.co` IP fallback resolves to your ISP hub | Search for your city manually or add it by latitude and longitude in Settings |
+| Displayed data looks outdated while offline | Network request failed and the app fell back to cached weather | Wait for reconnection (automatic retry triggers on `online`) or click the "Updated ..." button in the hero header to refresh |
+| Times look wrong for another city | Old cached data from before timezone support | Click the refresh button in the top bar or clear app data in Settings -> Reset |
 
 ## License
 
