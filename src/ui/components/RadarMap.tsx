@@ -206,12 +206,12 @@ export function RadarMap({ city, surface, paused = false }: Props) {
         </div>
       </div>
       {fallbackWarning && (
-        <div style={{ padding: "0 16px", fontSize: "12px", color: "#ffd75e", marginBottom: "4px" }}>
+        <div className="radar-notice radar-notice--warn">
           ⚠️ {fallbackWarning}
         </div>
       )}
       {zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
-        <div style={{ padding: "0 16px", fontSize: "12px", color: "rgba(255,255,255,0.75)", marginBottom: "4px" }}>
+        <div className="radar-notice">
           Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier); overlay is scaled.
         </div>
       )}

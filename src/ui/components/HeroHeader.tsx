@@ -45,11 +45,7 @@ export function HeroHeader({ city, weather, lastUpdated }: Props) {
       <div className="hilo">
         H:{degrees(todayHigh)} &nbsp; L:{degrees(todayLow)}
       </div>
-      {updatedText && (
-        <div style={{ fontSize: "12px", opacity: 0.6, marginTop: "8px", fontWeight: 500 }}>
-          {updatedText}
-        </div>
-      )}
+      {updatedText && <div className="hero-updated">{updatedText}</div>}
     </header>
   );
 }
