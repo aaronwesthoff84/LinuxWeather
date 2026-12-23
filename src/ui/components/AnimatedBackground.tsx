@@ -27,8 +27,19 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let w = (canvas.width = window.innerWidth);
-    let h = (canvas.height = window.innerHeight);
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let running = !document.hidden;
+
+    const sizeCanvas = () => {
+      const dpr = window.devicePixelRatio || 1;
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    sizeCanvas();
 
     const isSnow = scene.particle === "snow";
     const count = isSnow ? 110 : 160;
@@ -43,13 +54,8 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
 
     const drops: Drop[] = Array.from({ length: count }, () => spawn(w, h));
 
-    const onResize = () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
-    };
-    window.addEventListener("resize", onResize);
-
     const render = () => {
+      if (!running) return;
       ctx.clearRect(0, 0, w, h);
       for (const d of drops) {
         if (isSnow) {
@@ -74,11 +80,37 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       }
       rafRef.current = requestAnimationFrame(render);
     };
-    render();
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        running = false;
+        cancelAnimationFrame(rafRef.current);
+      } else if (!running) {
+        running = true;
+        render();
+      }
+    };
+
+    let dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    const onDprChange = () => {
+      sizeCanvas();
+      dprQuery.removeEventListener("change", onDprChange);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      dprQuery.addEventListener("change", onDprChange);
+    };
+
+    window.addEventListener("resize", sizeCanvas);
+    document.addEventListener("visibilitychange", onVisibility);
+    dprQuery.addEventListener("change", onDprChange);
+
+    if (running) render();
 
     return () => {
+      running = false;
       cancelAnimationFrame(rafRef.current);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", sizeCanvas);
+      document.removeEventListener("visibilitychange", onVisibility);
+      dprQuery.removeEventListener("change", onDprChange);
     };
   }, [scene.particle, reducedMotion]);
 
