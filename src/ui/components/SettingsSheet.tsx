@@ -14,6 +14,7 @@ interface Props {
 export function SettingsSheet({ onClose }: Props) {
   const settings = useAppStore((s) => s.settings);
   const cities = useAppStore((s) => s.cities);
+  const alertsByCity = useAppStore((s) => s.alertsByCity);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const removeCity = useAppStore((s) => s.removeCity);
   const resetAll = useAppStore((s) => s.resetAll);
@@ -131,7 +132,7 @@ export function SettingsSheet({ onClose }: Props) {
               <div className="settings-empty">No cities yet.</div>
             )}
             {cities.map((c) => {
-              const hasAlerts = useAppStore.getState().alertsByCity[c.id]?.length > 0;
+              const hasAlerts = (alertsByCity[c.id]?.length ?? 0) > 0;
               return (
                 <div className="settings-city" key={c.id}>
                   <div>
