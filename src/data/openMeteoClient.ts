@@ -60,6 +60,7 @@ export async function fetchForecast(
       "dew_point_2m",
       "snowfall",
     ].join(","),
+    minutely_15: ["precipitation_probability", "precipitation"].join(","),
     daily: [
       "weather_code",
       "temperature_2m_max",

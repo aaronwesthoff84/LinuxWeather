@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
 import { glyphFor, labelFor } from "../../data/weatherCodes";
-import { upcomingHours } from "../../services/weatherService";
+import { upcomingHours, upcomingNowcast } from "../../services/weatherService";
 import { degrees, windUnit } from "../../services/unitService";
 import { hourLabel, windDirToCompass } from "../../utils/format";
 
@@ -13,6 +13,25 @@ interface Props {
 export function HourlyStrip({ weather, surface }: Props) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const hours = useMemo(() => upcomingHours(weather, 24), [weather]);
+  const nowcast = useMemo(() => upcomingNowcast(weather, 8), [weather]);
+  const showNowcast = nowcast.some((p) => p.precipProbability > 0);
+
+  const sparklinePoints = useMemo(() => {
+    if (hours.length < 2) return null;
+    const temps = hours.map((h) => h.temperature);
+    const min = Math.min(...temps);
+    const max = Math.max(...temps);
+    const span = Math.max(1, max - min);
+    const w = 100;
+    const h = 32;
+    return hours
+      .map((pt, i) => {
+        const x = (i / (hours.length - 1)) * w;
+        const y = h - 4 - ((pt.temperature - min) / span) * (h - 8);
+        return `${x.toFixed(2)},${y.toFixed(2)}`;
+      })
+      .join(" ");
+  }, [hours]);
 
   const [isAtStart, setIsAtStart] = useState(true);
   const [isAtEnd, setIsAtEnd] = useState(false);
@@ -53,6 +72,46 @@ export function HourlyStrip({ weather, surface }: Props) {
     <>
       <section className="card hourly fade-in" style={{ background: surface }}>
         <div className="card-caption">⏱ Hourly Forecast</div>
+        {sparklinePoints && (
+          <div className="hourly-sparkline" aria-hidden="true">
+            <svg viewBox="0 0 100 32" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="tempCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#7fc4ff" />
+                  <stop offset="50%" stopColor="#ffd75e" />
+                  <stop offset="100%" stopColor="#ff9f43" />
+                </linearGradient>
+              </defs>
+              <polyline
+                fill="none"
+                stroke="url(#tempCurveGrad)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={sparklinePoints}
+              />
+            </svg>
+          </div>
+        )}
+        {showNowcast && (
+          <div className="nowcast-wrap" aria-label="2-hour precipitation nowcast">
+            <div className="nowcast-label">Next 2h Precipitation</div>
+            <div className="nowcast-bars">
+              {nowcast.map((p, idx) => (
+                <div
+                  key={p.time}
+                  className="nowcast-bar-col"
+                  title={`${idx * 15}m: ${p.precipProbability}%`}
+                >
+                  <div
+                    className="nowcast-bar"
+                    style={{ height: `${Math.max(4, p.precipProbability)}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="hourly-wrap">
           {hours.length === 0 ? (
             <div className="status inline-status">

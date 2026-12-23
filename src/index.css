@@ -1502,3 +1502,50 @@ body.reduced-motion *::after {
   flex-wrap: wrap;
   margin-top: 0;
 }
+
+/* ── Hourly temperature sparkline & precipitation nowcast (#71) ── */
+.hourly-sparkline {
+  padding: 2px var(--space-4) 0;
+  height: 36px;
+}
+
+.hourly-sparkline svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.nowcast-wrap {
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.nowcast-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.nowcast-bars {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  height: 24px;
+  align-items: end;
+}
+
+.nowcast-bar-col {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--surface-subtle);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.nowcast-bar {
+  width: 100%;
+  background: linear-gradient(180deg, var(--accent), #3b82f6);
+  border-radius: 3px 3px 0 0;
+}
