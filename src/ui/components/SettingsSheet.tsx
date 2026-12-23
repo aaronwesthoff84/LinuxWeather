@@ -1,6 +1,9 @@
 // ── UI LAYER: Settings sheet (iOS-style modal page) ──
 
 import { useId, useRef, useState } from "react";
+import { displayCityName } from "../../data/types";
+import { glyphFor } from "../../data/weatherCodes";
+import { degrees } from "../../services/unitService";
 import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
 import {
@@ -15,14 +18,25 @@ interface Props {
 export function SettingsSheet({ onClose }: Props) {
   const settings = useAppStore((s) => s.settings);
   const cities = useAppStore((s) => s.cities);
+  const weatherByCity = useAppStore((s) => s.weatherByCity);
   const alertsByCity = useAppStore((s) => s.alertsByCity);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const addCity = useAppStore((s) => s.addCity);
+  const selectCity = useAppStore((s) => s.selectCity);
+  const renameCity = useAppStore((s) => s.renameCity);
+  const toggleFavoriteCity = useAppStore((s) => s.toggleFavoriteCity);
+  const moveCity = useAppStore((s) => s.moveCity);
   const removeCity = useAppStore((s) => s.removeCity);
   const restoreCity = useAppStore((s) => s.restoreCity);
   const resetAll = useAppStore((s) => s.resetAll);
   const showToast = useToastStore((s) => s.showToast);
 
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [editingCityId, setEditingCityId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [coordName, setCoordName] = useState("");
+  const [coordLat, setCoordLat] = useState("");
+  const [coordLon, setCoordLon] = useState("");
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -98,49 +112,210 @@ export function SettingsSheet({ onClose }: Props) {
             {cities.length === 0 && (
               <div className="settings-empty">No cities yet.</div>
             )}
-            {cities.map((c) => {
+            {cities.map((c, idx) => {
               const hasAlerts = (alertsByCity[c.id]?.length ?? 0) > 0;
+              const weatherEntry = weatherByCity[c.id];
+              const tempData = weatherEntry?.data;
+              const label = displayCityName(c);
+              const isEditing = editingCityId === c.id;
               return (
-                <div className="settings-city" key={c.id}>
-                  <div>
-                    <div className="settings-city-name">
-                      {c.name}
-                      {c.isCurrent && (
-                        <span className="settings-badge">Current</span>
-                      )}
-                      {hasAlerts && settings.showAlerts && (
-                        <span className="city-badge-alert">Alert</span>
-                      )}
-                    </div>
-                    <div className="settings-city-sub">
-                      {[c.region, c.country].filter(Boolean).join(", ")}
-                    </div>
-                  </div>
-                  <button
-                    className="settings-remove"
+                <div className="settings-city settings-city--manager" key={c.id}>
+                  <div
+                    className="settings-city-main"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => {
-                      const state = useAppStore.getState();
-                      const idx = state.cities.findIndex((item) => item.id === c.id);
-                      const weatherSnap = state.weatherByCity[c.id];
-                      const alertsSnap = state.alertsByCity[c.id];
-                      removeCity(c.id);
-                      showToast({
-                        message: `Removed ${c.name}.`,
-                        tone: "info",
-                        durationMs: 6000,
-                        action: {
-                          label: "Undo",
-                          onClick: () => restoreCity(c, idx, weatherSnap, alertsSnap),
-                        },
-                      });
+                      if (isEditing) return;
+                      selectCity(c.id);
+                      onClose();
                     }}
-                    aria-label={`Remove ${c.name}`}
+                    onKeyDown={(e) => {
+                      if (isEditing) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectCity(c.id);
+                        onClose();
+                      }
+                    }}
                   >
-                    Remove
-                  </button>
+                    {isEditing ? (
+                      <form
+                        className="city-rename-form"
+                        onClick={(e) => e.stopPropagation()}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          renameCity(c.id, editDraft);
+                          setEditingCityId(null);
+                        }}
+                      >
+                        <input
+                          className="settings-input city-rename-input"
+                          autoFocus
+                          value={editDraft}
+                          placeholder={c.name}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          onBlur={() => {
+                            renameCity(c.id, editDraft);
+                            setEditingCityId(null);
+                          }}
+                        />
+                      </form>
+                    ) : (
+                      <>
+                        <div className="settings-city-name">
+                          <span>{label}</span>
+                          {c.isCurrent && (
+                            <span className="settings-badge">Current</span>
+                          )}
+                          {hasAlerts && settings.showAlerts && (
+                            <span className="city-badge-alert">Alert</span>
+                          )}
+                          {tempData && (
+                            <span className="settings-city-temp">
+                              {glyphFor(
+                                tempData.current.weatherCode,
+                                tempData.current.isDay
+                              )}{" "}
+                              {degrees(tempData.current.temperature)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="settings-city-sub">
+                          {[c.customName ? c.name : "", c.region, c.country]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="settings-city-actions">
+                    <button
+                      type="button"
+                      className={`city-action-btn ${c.favorite ? "active" : ""}`}
+                      aria-label={c.favorite ? `Unpin ${label}` : `Pin ${label}`}
+                      title={c.favorite ? "Unpin favorite" : "Pin favorite"}
+                      onClick={() => toggleFavoriteCity(c.id)}
+                    >
+                      {c.favorite ? "★" : "☆"}
+                    </button>
+                    <button
+                      type="button"
+                      className="city-action-btn"
+                      aria-label={`Rename ${label}`}
+                      title="Rename"
+                      onClick={() => {
+                        setEditingCityId(c.id);
+                        setEditDraft(c.customName ?? c.name);
+                      }}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      className="city-action-btn"
+                      aria-label={`Move ${label} up`}
+                      disabled={idx === 0}
+                      onClick={() => moveCity(c.id, "up")}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="city-action-btn"
+                      aria-label={`Move ${label} down`}
+                      disabled={idx === cities.length - 1}
+                      onClick={() => moveCity(c.id, "down")}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="settings-remove"
+                      onClick={() => {
+                        const state = useAppStore.getState();
+                        const removeIdx = state.cities.findIndex(
+                          (item) => item.id === c.id
+                        );
+                        const weatherSnap = state.weatherByCity[c.id];
+                        const alertsSnap = state.alertsByCity[c.id];
+                        removeCity(c.id);
+                        showToast({
+                          message: `Removed ${label}.`,
+                          tone: "info",
+                          durationMs: 6000,
+                          action: {
+                            label: "Undo",
+                            onClick: () =>
+                              restoreCity(c, removeIdx, weatherSnap, alertsSnap),
+                          },
+                        });
+                      }}
+                      aria-label={`Remove ${label}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               );
             })}
+            <form
+              className="coord-add-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const lat = Number.parseFloat(coordLat);
+                const lon = Number.parseFloat(coordLon);
+                if (
+                  !Number.isFinite(lat) ||
+                  !Number.isFinite(lon) ||
+                  lat < -90 ||
+                  lat > 90 ||
+                  lon < -180 ||
+                  lon > 180
+                ) {
+                  showToast({
+                    message: "Enter valid latitude (-90..90) and longitude (-180..180).",
+                    tone: "error",
+                  });
+                  return;
+                }
+                const name = coordName.trim() || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+                addCity({
+                  id: `coord-${lat.toFixed(3)}-${lon.toFixed(3)}`,
+                  name,
+                  latitude: lat,
+                  longitude: lon,
+                });
+                setCoordName("");
+                setCoordLat("");
+                setCoordLon("");
+                onClose();
+              }}
+            >
+              <div className="coord-add-title">Add by coordinates</div>
+              <div className="coord-add-row">
+                <input
+                  className="settings-input"
+                  placeholder="Label"
+                  value={coordName}
+                  onChange={(e) => setCoordName(e.target.value)}
+                />
+                <input
+                  className="settings-input"
+                  placeholder="Lat"
+                  value={coordLat}
+                  onChange={(e) => setCoordLat(e.target.value)}
+                />
+                <input
+                  className="settings-input"
+                  placeholder="Lon"
+                  value={coordLon}
+                  onChange={(e) => setCoordLon(e.target.value)}
+                />
+                <button type="submit" className="btn-retry coord-add-btn">
+                  Add
+                </button>
+              </div>
+            </form>
           </Section>
 
           {/* ── About ────────────────────────────────────── */}

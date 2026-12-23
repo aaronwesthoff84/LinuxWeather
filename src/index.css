@@ -1549,3 +1549,129 @@ body.reduced-motion *::after {
   background: linear-gradient(180deg, var(--accent), #3b82f6);
   border-radius: 3px 3px 0 0;
 }
+
+/* ── City manager & enhanced city tabs (#75) ── */
+.city-tabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.city-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+
+.city-pill:hover {
+  background: var(--surface-glass);
+  color: var(--text-primary);
+}
+
+.city-pill.active {
+  background: var(--surface-hover);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: var(--text-primary);
+}
+
+.city-pill-star {
+  color: var(--accent-warn);
+  font-size: 11px;
+}
+
+.city-pill-alert {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-danger);
+}
+
+.settings-city--manager {
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.settings-city-main {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.settings-city-temp {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.settings-city-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.city-action-btn {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.city-action-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.city-action-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.city-action-btn.active {
+  color: var(--accent-warn);
+}
+
+.city-rename-input {
+  width: 100%;
+  padding: 4px 8px;
+}
+
+.coord-add-form {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.coord-add-title {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.coord-add-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.coord-add-btn {
+  margin-top: 0;
+  padding: 6px 12px;
+}

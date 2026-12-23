@@ -74,11 +74,18 @@ export interface RawForecastResponse {
 export interface City {
   id: string;
   name: string;
+  customName?: string;
   region?: string;
   country?: string;
   latitude: number;
   longitude: number;
   isCurrent?: boolean;
+  favorite?: boolean;
+}
+
+export function displayCityName(city: City): string {
+  const custom = city.customName?.trim();
+  return custom && custom.length > 0 ? custom : city.name;
 }
 
 export interface CurrentConditions {

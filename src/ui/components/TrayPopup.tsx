@@ -1,3 +1,4 @@
+import { displayCityName } from "../../data/types";
 import { useAppStore } from "../../store/useAppStore";
 import { degrees } from "../../services/unitService";
 import { labelFor, glyphFor } from "../../data/weatherCodes";
@@ -42,7 +43,7 @@ export function TrayPopup({ onClose, standalone = false }: Props) {
       {selectedCity && entry?.status === "ready" && entry.data && (
         <div className="tray-body">
           <div className="tray-hero">
-            <div className="tray-city">{selectedCity.name}</div>
+            <div className="tray-city">{displayCityName(selectedCity)}</div>
             <div className="tray-temp">{degrees(entry.data.current.temperature)}</div>
             <div className="tray-cond">{labelFor(entry.data.current.weatherCode)}</div>
             <div className="tray-hilo">
