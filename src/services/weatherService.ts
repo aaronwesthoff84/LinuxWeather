@@ -70,6 +70,12 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
   );
   const currentHour = currentHourIdx >= 0 ? hourly[currentHourIdx] : undefined;
 
+  const minutely15 = raw.minutely_15?.time?.map((time, i) => ({
+    time: toIsoUtc(time, offset),
+    precipProbability: raw.minutely_15?.precipitation_probability?.[i] ?? 0,
+    precipitation: raw.minutely_15?.precipitation?.[i] ?? 0,
+  }));
+
   return {
     timezone: raw.timezone,
     current: {
@@ -89,10 +95,23 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
       pressure: c.surface_pressure,
     },
     hourly,
+    minutely15,
     daily,
     todayHigh: daily[0]?.tempMax ?? c.temperature_2m,
     todayLow: daily[0]?.tempMin ?? c.temperature_2m,
   };
+}
+
+export function upcomingNowcast(
+  weather: NormalizedWeather,
+  count = 8
+): NonNullable<NormalizedWeather["minutely15"]> {
+  const list = weather.minutely15 ?? [];
+  if (list.length === 0) return [];
+  const now = Date.now();
+  const idx = list.findIndex((p) => new Date(p.time).getTime() >= now - 900_000);
+  if (idx === -1) return [];
+  return list.slice(idx, idx + count);
 }
 
 export function upcomingHours(

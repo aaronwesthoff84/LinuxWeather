@@ -50,6 +50,11 @@ export interface RawForecastResponse {
     dew_point_2m?: number[];
     snowfall?: number[];
   };
+  minutely_15?: {
+    time: (string | number)[];
+    precipitation_probability?: number[];
+    precipitation?: number[];
+  };
   daily: {
     time: (string | number)[];
     weather_code: number[];
@@ -124,11 +129,18 @@ export interface DailyPoint {
   windGustsMax?: number;
 }
 
+export interface MinutelyPoint {
+  time: string;
+  precipProbability: number;
+  precipitation: number;
+}
+
 /** Fully normalized payload consumed by the UI layer. */
 export interface NormalizedWeather {
   timezone: string;
   current: CurrentConditions;
   hourly: HourlyPoint[];
+  minutely15?: MinutelyPoint[];
   daily: DailyPoint[];
   todayHigh: number;
   todayLow: number;
