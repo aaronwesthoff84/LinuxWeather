@@ -18,6 +18,7 @@ import { AlertBanner } from "./ui/components/AlertBanner";
 import { TrayPopup } from "./ui/components/TrayPopup";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { ToastContainer } from "./ui/components/ToastContainer";
+import { useToastStore } from "./store/useToastStore";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -152,7 +153,19 @@ export default function App() {
       const city = await detectCurrentCity();
       addCity(city);
     } catch (e) {
-      alert("Could not detect location: " + (e as Error).message);
+      console.error("Location detection failed:", e);
+      const raw = e instanceof Error ? e.message.toLowerCase() : "";
+      const friendly = raw.includes("denied")
+        ? "Location permission denied. Search for a city instead."
+        : raw.includes("timeout")
+        ? "Location lookup timed out. Try again or search for a city."
+        : "Couldn't detect your location. Check your connection or search for a city.";
+      useToastStore.getState().showToast({
+        message: friendly,
+        tone: "error",
+        durationMs: 6500,
+        action: { label: "Retry", onClick: () => void handleDetect() },
+      });
     } finally {
       setDetecting(false);
     }
