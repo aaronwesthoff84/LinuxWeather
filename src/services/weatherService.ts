@@ -36,6 +36,11 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
     humidity: raw.hourly.relative_humidity_2m[i] ?? 0,
     windSpeed: raw.hourly.wind_speed_10m[i] ?? 0,
     windDirection: raw.hourly.wind_direction_10m[i] ?? 0,
+    windGusts: raw.hourly.wind_gusts_10m?.[i],
+    visibility: raw.hourly.visibility?.[i],
+    cloudCover: raw.hourly.cloud_cover?.[i],
+    dewPoint: raw.hourly.dew_point_2m?.[i],
+    snowfall: raw.hourly.snowfall?.[i],
   }));
 
   const daily = raw.daily.time.map((date, i) => ({
@@ -46,9 +51,17 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
     sunrise: toIsoUtc(raw.daily.sunrise[i], offset),
     sunset: toIsoUtc(raw.daily.sunset[i], offset),
     uvIndexMax: raw.daily.uv_index_max[i],
+    uvIndexClearSkyMax: raw.daily.uv_index_clear_sky_max?.[i],
     precipProbabilityMax: raw.daily.precipitation_probability_max[i] ?? 0,
     windMax: raw.daily.wind_speed_10m_max[i],
+    windGustsMax: raw.daily.wind_gusts_10m_max?.[i],
   }));
+
+  const nowMs = Date.now();
+  const currentHourIdx = hourly.findIndex(
+    (h) => new Date(h.time).getTime() >= nowMs - 3600_000
+  );
+  const currentHour = currentHourIdx >= 0 ? hourly[currentHourIdx] : undefined;
 
   return {
     timezone: raw.timezone,
@@ -62,6 +75,10 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
       weatherCode: c.weather_code,
       windSpeed: c.wind_speed_10m,
       windDirection: c.wind_direction_10m,
+      windGusts: c.wind_gusts_10m ?? currentHour?.windGusts,
+      visibility: currentHour?.visibility,
+      cloudCover: c.cloud_cover ?? currentHour?.cloudCover,
+      dewPoint: currentHour?.dewPoint,
       pressure: c.surface_pressure,
     },
     hourly,

@@ -1,6 +1,11 @@
 import type { NormalizedWeather, TemperatureUnit } from "../../data/types";
 import { DetailCard } from "./DetailCard";
-import { degrees, windUnit } from "../../services/unitService";
+import {
+  degrees,
+  formatVisibility,
+  visibilityNote,
+  windUnit,
+} from "../../services/unitService";
 import {
   clockTime,
   humidityNote,
@@ -19,7 +24,15 @@ export function DetailGrid({ weather, unit, surface }: Props) {
   const { current, daily } = weather;
   const today = daily[0];
   const uv = today?.uvIndexMax ?? 0;
-  const foggy = current.weatherCode === 45 || current.weatherCode === 48;
+  const hasVisibility = typeof current.visibility === "number" && Number.isFinite(current.visibility);
+  const gusts = current.windGusts;
+  const cloudCover = current.cloudCover;
+  const feelsSub =
+    typeof current.dewPoint === "number"
+      ? `Dew point ${degrees(current.dewPoint)}`
+      : current.feelsLike < current.temperature
+      ? "Feels cooler than actual"
+      : "Feels warmer than actual";
 
   return (
     <section className="detail-grid fade-in">
@@ -47,6 +60,17 @@ export function DetailGrid({ weather, unit, surface }: Props) {
       />
       <DetailCard
         surface={surface}
+        icon="🌬️"
+        caption="Wind Gusts"
+        value={typeof gusts === "number" ? `${Math.round(gusts)}` : "—"}
+        sub={
+          typeof today?.windGustsMax === "number"
+            ? `${windUnit(unit)} · Max ${Math.round(today.windGustsMax)}`
+            : windUnit(unit)
+        }
+      />
+      <DetailCard
+        surface={surface}
         icon="🌧️"
         caption="Precipitation"
         value={`${current.precipitation.toFixed(1)} mm`}
@@ -57,11 +81,7 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         icon="🌡️"
         caption="Feels Like"
         value={degrees(current.feelsLike)}
-        sub={
-          current.feelsLike < current.temperature
-            ? "Wind makes it cooler"
-            : "Humidity makes it warmer"
-        }
+        sub={feelsSub}
       />
       <DetailCard
         surface={surface}
@@ -74,8 +94,23 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         surface={surface}
         icon="👁️"
         caption="Visibility"
-        value={foggy ? "Poor" : "Clear"}
-        sub={foggy ? "Fog reducing visibility" : "Good conditions"}
+        value={hasVisibility ? formatVisibility(current.visibility!, unit) : "—"}
+        sub={hasVisibility ? visibilityNote(current.visibility!) : "Unavailable"}
+      />
+      <DetailCard
+        surface={surface}
+        icon="☁️"
+        caption="Cloud Cover"
+        value={typeof cloudCover === "number" ? `${Math.round(cloudCover)}%` : "—"}
+        sub={
+          typeof cloudCover === "number"
+            ? cloudCover >= 80
+              ? "Overcast"
+              : cloudCover >= 40
+              ? "Partly cloudy"
+              : "Mostly clear"
+            : "Unavailable"
+        }
       />
       <DetailCard
         surface={surface}
