@@ -37,6 +37,7 @@ export default function App() {
   const settings = useAppStore((s) => s.settings);
   const hasOnboarded = useAppStore((s) => s.hasOnboarded);
   const weatherByCity = useAppStore((s) => s.weatherByCity);
+  const airQualityByCity = useAppStore((s) => s.airQualityByCity);
   const loadWeather = useAppStore((s) => s.loadWeather);
   const refreshAll = useAppStore((s) => s.refreshAll);
   const addCity = useAppStore((s) => s.addCity);
@@ -52,6 +53,7 @@ export default function App() {
 
   const selectedCity = cities.find((c) => c.id === selectedId) ?? null;
   const entry = selectedId ? weatherByCity[selectedId] : undefined;
+  const airQuality = selectedId ? airQualityByCity[selectedId] : undefined;
 
   useEffect(() => {
     const handleResize = () => setIsWideScreen(window.innerWidth >= 1100);
@@ -264,7 +266,7 @@ export default function App() {
                         <RadarMap city={selectedCity} surface={surface} />
                       </ErrorBoundary>
                     )}
-                    <DetailGrid weather={entry.data} surface={surface} />
+                    <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
                   </div>
                 </div>
               ) : (
@@ -276,7 +278,7 @@ export default function App() {
                     </ErrorBoundary>
                   )}
                   <DailyForecast weather={entry.data} surface={surface} />
-                  <DetailGrid weather={entry.data} surface={surface} />
+                  <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
                 </div>
               )}
             </>

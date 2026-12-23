@@ -6,6 +6,7 @@ import type { City, NormalizedWeather } from "../data/types";
 import { DEFAULT_SETTINGS, type Settings } from "../services/settingsService";
 import { getWeather } from "../services/weatherService";
 import { getActiveAlerts, type WeatherAlert } from "../services/alertService";
+import { getAirQuality, type AirQuality } from "../services/airQualityService";
 import { isAbortError } from "../data/fetchWithTimeout";
 
 // In-flight request tracking (module-level so it is never persisted).
@@ -13,12 +14,16 @@ const weatherControllers = new Map<string, AbortController>();
 const weatherSeq = new Map<string, number>();
 const alertControllers = new Map<string, AbortController>();
 const alertSeq = new Map<string, number>();
+const aqControllers = new Map<string, AbortController>();
+const aqSeq = new Map<string, number>();
 
 function abortCityRequests(id: string): void {
   weatherControllers.get(id)?.abort();
   weatherControllers.delete(id);
   alertControllers.get(id)?.abort();
   alertControllers.delete(id);
+  aqControllers.get(id)?.abort();
+  aqControllers.delete(id);
 }
 
 function abortAllRequests(): void {
@@ -26,6 +31,8 @@ function abortAllRequests(): void {
   weatherControllers.clear();
   for (const c of alertControllers.values()) c.abort();
   alertControllers.clear();
+  for (const c of aqControllers.values()) c.abort();
+  aqControllers.clear();
 }
 
 export interface WeatherEntry {
@@ -42,6 +49,7 @@ interface AppState {
   hasOnboarded: boolean;
   weatherByCity: Record<string, WeatherEntry>;
   alertsByCity: Record<string, WeatherAlert[]>;
+  airQualityByCity: Record<string, AirQuality | null>;
 
   addCity: (city: City) => void;
   removeCity: (id: string) => void;
@@ -56,6 +64,7 @@ interface AppState {
   markOnboarded: () => void;
   loadWeather: (id: string, force?: boolean) => Promise<void>;
   loadAlerts: (id: string) => Promise<void>;
+  loadAirQuality: (id: string) => Promise<void>;
   refreshAll: (force?: boolean) => Promise<void>;
   resetAll: () => void;
 }
@@ -71,6 +80,7 @@ export const useAppStore = create<AppState>()(
       hasOnboarded: false,
       weatherByCity: {},
       alertsByCity: {},
+      airQualityByCity: {},
 
       addCity: (city) => {
         const exists = get().cities.some((c) => c.id === city.id);
@@ -91,7 +101,9 @@ export const useAppStore = create<AppState>()(
           delete weatherByCity[id];
           const alertsByCity = { ...s.alertsByCity };
           delete alertsByCity[id];
-          return { cities, selectedId, weatherByCity, alertsByCity };
+          const airQualityByCity = { ...s.airQualityByCity };
+          delete airQualityByCity[id];
+          return { cities, selectedId, weatherByCity, alertsByCity, airQualityByCity };
         });
       },
 
@@ -122,6 +134,9 @@ export const useAppStore = create<AppState>()(
           void get().loadWeather(id);
         } else {
           void get().loadAlerts(id);
+          if (get().airQualityByCity[id] === undefined) {
+            void get().loadAirQuality(id);
+          }
         }
       },
 
@@ -169,6 +184,42 @@ export const useAppStore = create<AppState>()(
         } finally {
           if (alertControllers.get(id) === controller) {
             alertControllers.delete(id);
+          }
+        }
+      },
+
+      loadAirQuality: async (id) => {
+        const city = get().cities.find((c) => c.id === id);
+        if (!city) return;
+
+        aqControllers.get(id)?.abort();
+        const controller = new AbortController();
+        aqControllers.set(id, controller);
+        const seq = (aqSeq.get(id) ?? 0) + 1;
+        aqSeq.set(id, seq);
+
+        try {
+          const aq = await getAirQuality(
+            city.latitude,
+            city.longitude,
+            controller.signal
+          );
+          if (
+            controller.signal.aborted ||
+            aqSeq.get(id) !== seq ||
+            !get().cities.some((c) => c.id === id)
+          ) {
+            return;
+          }
+          set((s) => ({
+            airQualityByCity: { ...s.airQualityByCity, [id]: aq },
+          }));
+        } catch (err) {
+          if (isAbortError(err)) return;
+          // Graceful fallback: leave existing/missing AQI entry untouched
+        } finally {
+          if (aqControllers.get(id) === controller) {
+            aqControllers.delete(id);
           }
         }
       },
@@ -258,6 +309,7 @@ export const useAppStore = create<AppState>()(
 
         if (get().cities.some((c) => c.id === id) && weatherSeq.get(id) === seq) {
           void get().loadAlerts(id);
+          void get().loadAirQuality(id);
         }
       },
 
@@ -269,6 +321,7 @@ export const useAppStore = create<AppState>()(
         abortAllRequests();
         weatherSeq.clear();
         alertSeq.clear();
+        aqSeq.clear();
         set({
           cities: [],
           selectedId: null,
@@ -276,6 +329,7 @@ export const useAppStore = create<AppState>()(
           hasOnboarded: false,
           weatherByCity: {},
           alertsByCity: {},
+          airQualityByCity: {},
         });
       },
     }),
