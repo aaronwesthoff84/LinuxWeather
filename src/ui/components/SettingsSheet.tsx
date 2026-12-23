@@ -108,24 +108,6 @@ export function SettingsSheet({ onClose }: Props) {
             />
           </Section>
 
-          {/* ── API ──────────────────────────────────────── */}
-          <Section
-            title="API"
-            hint="Open-Meteo (the default provider) requires no API key. Leave this empty unless you've swapped in a paid provider in src/data/openMeteoClient.ts."
-          >
-            <Row label="API Key" stackOnSmall>
-              <input
-                type="password"
-                placeholder="(optional)"
-                className="settings-input"
-                value={settings.apiKey}
-                onChange={(e) => updateSettings({ apiKey: e.target.value })}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </Row>
-          </Section>
-
           {/* ── Cities ───────────────────────────────────── */}
           <Section title={`Saved Cities (${cities.length})`}>
             {cities.length === 0 && (
