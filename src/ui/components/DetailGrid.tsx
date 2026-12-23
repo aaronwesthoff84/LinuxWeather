@@ -1,5 +1,10 @@
 import type { NormalizedWeather } from "../../data/types";
 import type { AirQuality } from "../../services/airQualityService";
+import {
+  formatDayLength,
+  goldenHourText,
+  moonPhase,
+} from "../../services/astronomyService";
 import { DetailCard } from "./DetailCard";
 import {
   degrees,
@@ -25,6 +30,7 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
   const { current, daily } = weather;
   const today = daily[0];
   const uv = today?.uvIndexMax ?? 0;
+  const moon = moonPhase(new Date(current.time));
   const hasVisibility = typeof current.visibility === "number" && Number.isFinite(current.visibility);
   const gusts = current.windGusts;
   const cloudCover = current.cloudCover;
@@ -50,7 +56,21 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
         icon="🌅"
         caption="Sunrise"
         value={today ? clockTime(today.sunrise, weather.timezone) : "—"}
-        sub={today ? `Sunset: ${clockTime(today.sunset, weather.timezone)}` : undefined}
+        sub={
+          today
+            ? `Sunset ${clockTime(today.sunset, weather.timezone)} · ${formatDayLength(
+                today.sunrise,
+                today.sunset
+              )} · ${goldenHourText(today.sunset, weather.timezone)}`
+            : undefined
+        }
+      />
+      <DetailCard
+        surface={surface}
+        icon={moon.emoji}
+        caption="Moon Phase"
+        value={`${moon.illumination}%`}
+        sub={moon.name}
       />
       <DetailCard
         surface={surface}
