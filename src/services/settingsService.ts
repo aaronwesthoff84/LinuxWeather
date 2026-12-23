@@ -1,5 +1,6 @@
 // ── SERVICE LAYER: app settings defaults + helpers ──
 
+import pkg from "../../package.json";
 import type { TemperatureUnit } from "../data/types";
 
 export interface Settings {
@@ -45,4 +46,4 @@ export const REFRESH_OPTIONS: RefreshOption[] = [
   { value: 60, label: "Every hour" },
 ];
 
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION: string = pkg.version;
