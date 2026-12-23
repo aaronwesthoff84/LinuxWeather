@@ -56,5 +56,6 @@ export function humidityNote(pct: number): string {
 
 export function windDirToCompass(deg: number): string {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round(deg / 45) % 8];
+  const idx = ((Math.round(deg / 45) % 8) + 8) % 8;
+  return dirs[idx] ?? "N";
 }
