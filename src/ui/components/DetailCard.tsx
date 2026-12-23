@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 
 interface Props {
   caption: string;
-  icon: string;
-  value: ReactNode;
+  icon: ReactNode;
+  value?: ReactNode;
   sub?: string;
   /** 0..1 severity position; renders a gradient bar + knob when provided */
   severity?: number;
+  /** Optional iOS-style SVG visual widget inside the card */
+  visual?: ReactNode;
   surface: string;
 }
 
@@ -16,14 +18,16 @@ export function DetailCard({
   value,
   sub,
   severity,
+  visual,
   surface,
 }: Props) {
   return (
     <div className="card detail-card" style={{ background: surface }}>
       <div className="card-caption">
-        <span>{icon}</span> {caption}
+        <span className="card-caption-icon">{icon}</span> {caption}
       </div>
-      <div className="value">{value}</div>
+      {value !== undefined && <div className="value">{value}</div>}
+      {visual && <div className="detail-visual">{visual}</div>}
       {severity !== undefined && (
         <div className="sev-bar">
           <span

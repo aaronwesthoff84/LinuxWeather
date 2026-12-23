@@ -5,32 +5,95 @@ import { bucketFor, type ConditionBucket } from "../data/weatherCodes";
 export type Particle = "none" | "rain" | "snow";
 
 export interface Scene {
+  bucket: ConditionBucket;
+  isDay: boolean;
   gradient: [string, string, string];
   particle: Particle;
   accent: string;
-  /** card surface tint (rgba) */
+  /** Dark-tinted translucent frosted-glass card surface (rgba) */
   surface: string;
 }
 
-const DAY: Record<ConditionBucket, Scene> = {
-  clear: { gradient: ["#2b6df6", "#4f9bf3", "#9ecbf5"], particle: "none", accent: "#ffd65a", surface: "rgba(255,255,255,0.16)" },
-  cloudy: { gradient: ["#5b7393", "#7e93ad", "#a9b8c8"], particle: "none", accent: "#e6edf5", surface: "rgba(255,255,255,0.14)" },
-  fog: { gradient: ["#7b8794", "#9aa3ad", "#c2c8ce"], particle: "none", accent: "#eef1f4", surface: "rgba(255,255,255,0.14)" },
-  rain: { gradient: ["#39495c", "#566678", "#76879a"], particle: "rain", accent: "#9fd0ff", surface: "rgba(255,255,255,0.12)" },
-  snow: { gradient: ["#6b86a6", "#92a8c2", "#c3d4e6"], particle: "snow", accent: "#ffffff", surface: "rgba(255,255,255,0.18)" },
-  thunder: { gradient: ["#2b3242", "#454b5e", "#6a6f82"], particle: "rain", accent: "#ffe27a", surface: "rgba(255,255,255,0.10)" },
+const DAY: Record<ConditionBucket, Omit<Scene, "bucket" | "isDay">> = {
+  clear: {
+    gradient: ["#135cc5", "#2d83df", "#6bb3f0"],
+    particle: "none",
+    accent: "#ffd65a",
+    surface: "rgba(22, 62, 114, 0.28)",
+  },
+  cloudy: {
+    gradient: ["#516072", "#617284", "#465566"],
+    particle: "none",
+    accent: "#e6edf5",
+    surface: "rgba(42, 56, 72, 0.34)",
+  },
+  fog: {
+    gradient: ["#687582", "#838f9b", "#5d6975"],
+    particle: "none",
+    accent: "#eef1f4",
+    surface: "rgba(48, 58, 68, 0.34)",
+  },
+  rain: {
+    gradient: ["#2c3a4c", "#3f5063", "#536578"],
+    particle: "rain",
+    accent: "#9fd0ff",
+    surface: "rgba(28, 40, 54, 0.38)",
+  },
+  snow: {
+    gradient: ["#586f8a", "#7890aa", "#a0b3c7"],
+    particle: "snow",
+    accent: "#ffffff",
+    surface: "rgba(40, 56, 74, 0.34)",
+  },
+  thunder: {
+    gradient: ["#181f2e", "#2b3246", "#3f465c"],
+    particle: "rain",
+    accent: "#ffe27a",
+    surface: "rgba(18, 24, 38, 0.44)",
+  },
 };
 
-const NIGHT: Record<ConditionBucket, Scene> = {
-  clear: { gradient: ["#0b1338", "#1b2a5b", "#33407a"], particle: "none", accent: "#cfd8ff", surface: "rgba(255,255,255,0.10)" },
-  cloudy: { gradient: ["#1a2233", "#2b3548", "#414c63"], particle: "none", accent: "#c5cede", surface: "rgba(255,255,255,0.10)" },
-  fog: { gradient: ["#222831", "#363f4a", "#525c68"], particle: "none", accent: "#dde2e8", surface: "rgba(255,255,255,0.10)" },
-  rain: { gradient: ["#141b27", "#28323f", "#3c4a5a"], particle: "rain", accent: "#8fc1ff", surface: "rgba(255,255,255,0.08)" },
-  snow: { gradient: ["#1c2737", "#34465c", "#56708d"], particle: "snow", accent: "#ffffff", surface: "rgba(255,255,255,0.12)" },
-  thunder: { gradient: ["#0e1118", "#22283a", "#3a4054"], particle: "rain", accent: "#ffe27a", surface: "rgba(255,255,255,0.08)" },
+const NIGHT: Record<ConditionBucket, Omit<Scene, "bucket" | "isDay">> = {
+  clear: {
+    gradient: ["#070f28", "#13234a", "#253663"],
+    particle: "none",
+    accent: "#cfd8ff",
+    surface: "rgba(14, 22, 42, 0.42)",
+  },
+  cloudy: {
+    gradient: ["#141c2c", "#232e42", "#344156"],
+    particle: "none",
+    accent: "#c5cede",
+    surface: "rgba(18, 26, 40, 0.42)",
+  },
+  fog: {
+    gradient: ["#1c232d", "#2c3541", "#424c58"],
+    particle: "none",
+    accent: "#dde2e8",
+    surface: "rgba(20, 26, 36, 0.42)",
+  },
+  rain: {
+    gradient: ["#0f1622", "#1f2a38", "#313f50"],
+    particle: "rain",
+    accent: "#8fc1ff",
+    surface: "rgba(14, 20, 32, 0.45)",
+  },
+  snow: {
+    gradient: ["#172232", "#2b3d52", "#475f7b"],
+    particle: "snow",
+    accent: "#ffffff",
+    surface: "rgba(18, 28, 44, 0.42)",
+  },
+  thunder: {
+    gradient: ["#0b0e16", "#1b2133", "#2e354a"],
+    particle: "rain",
+    accent: "#ffe27a",
+    surface: "rgba(12, 16, 26, 0.48)",
+  },
 };
 
 export function sceneFor(weatherCode: number, isDay: boolean): Scene {
   const bucket = bucketFor(weatherCode);
-  return (isDay ? DAY : NIGHT)[bucket];
+  const base = (isDay ? DAY : NIGHT)[bucket];
+  return { ...base, bucket, isDay };
 }

@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import type { City } from "../../data/types";
 import { getRadarBundle, getSatelliteBundle, type RadarFrame } from "../../services/radarService";
 import { useAppStore } from "../../store/useAppStore";
+import { Icon } from "./Icon";
 
 interface Props {
   city: City;
@@ -186,7 +187,10 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const content = (
     <>
       <div className="card-header-bar">
-        <div className="card-caption">🛰️ {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}</div>
+        <div className="card-caption">
+          <Icon name="radar" size={13} />{" "}
+          {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}
+        </div>
         <div className="radar-toggles">
           <button
             className={`radar-toggle-btn ${radarLayer === "precipitation" ? "active" : ""}`}

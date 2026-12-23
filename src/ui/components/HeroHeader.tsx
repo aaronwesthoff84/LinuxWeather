@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { displayCityName, type City, type NormalizedWeather } from "../../data/types";
-import { glyphFor, labelFor } from "../../data/weatherCodes";
+import { labelFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
 import { clockTime } from "../../utils/format";
 import { t } from "../strings";
+import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
   city: City;
@@ -46,21 +47,21 @@ export function HeroHeader({ city, weather, lastUpdated, stale, onRefresh }: Pro
 
   return (
     <header className="hero fade-in">
+      {city.isCurrent && <div className="hero-kicker">My Location</div>}
       <div className="city">{displayCityName(city)}</div>
       <div className="temp">{degrees(current.temperature)}</div>
       <div className="summary hero-summary-row">
-        <span className="hero-glyph" aria-hidden="true">
-          {glyphFor(current.weatherCode, current.isDay)}
-        </span>
+        <WeatherIcon code={current.weatherCode} isDay={current.isDay} size={24} className="hero-glyph" />
         <span>{labelFor(current.weatherCode)}</span>
       </div>
+      <div className="hero-meta">Feels Like: {degrees(current.feelsLike)}</div>
       <div className="hilo">
         H:{degrees(todayHigh)} &nbsp; L:{degrees(todayLow)}
       </div>
       {today && (
         <div className="hero-sun">
-          <span>🌅 {clockTime(today.sunrise, timezone)}</span>
-          <span>🌇 {clockTime(today.sunset, timezone)}</span>
+          <span>Sunrise {clockTime(today.sunrise, timezone)}</span>
+          <span>Sunset {clockTime(today.sunset, timezone)}</span>
         </div>
       )}
       {updatedText && (

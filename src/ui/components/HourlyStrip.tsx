@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
-import { glyphFor, labelFor } from "../../data/weatherCodes";
+import { labelFor } from "../../data/weatherCodes";
 import { upcomingHours, upcomingNowcast } from "../../services/weatherService";
 import { degrees, windUnit } from "../../services/unitService";
 import { hourLabel, windDirToCompass } from "../../utils/format";
+import { Icon } from "./Icon";
+import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
   weather: NormalizedWeather;
@@ -71,7 +73,9 @@ export function HourlyStrip({ weather, surface }: Props) {
   return (
     <>
       <section className="card hourly fade-in" style={{ background: surface }}>
-        <div className="card-caption">⏱ Hourly Forecast</div>
+        <div className="card-caption">
+          <Icon name="clock" size={13} /> Hourly Forecast
+        </div>
         {sparklinePoints && (
           <div className="hourly-sparkline" aria-hidden="true">
             <svg viewBox="0 0 100 32" preserveAspectRatio="none">
@@ -136,7 +140,9 @@ export function HourlyStrip({ weather, surface }: Props) {
                     onClick={() => setSelectedHour(h)}
                   >
                     <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
-                    <span className="h-glyph">{glyphFor(h.weatherCode, h.isDay)}</span>
+                    <span className="h-glyph">
+                      <WeatherIcon code={h.weatherCode} isDay={h.isDay} size={26} />
+                    </span>
                     <span className="h-temp">{degrees(h.temperature)}</span>
                     {h.precipProbability >= 20 && (
                       <span className="h-pop">{h.precipProbability}%</span>
@@ -180,7 +186,7 @@ export function HourlyStrip({ weather, surface }: Props) {
                 </div>
                 <div className="hour-detail-temp-wrap">
                   <span className="hour-detail-glyph">
-                    {glyphFor(selectedHour.weatherCode, selectedHour.isDay)}
+                    <WeatherIcon code={selectedHour.weatherCode} isDay={selectedHour.isDay} size={40} />
                   </span>
                   <span className="hour-detail-temp">{degrees(selectedHour.temperature)}</span>
                 </div>

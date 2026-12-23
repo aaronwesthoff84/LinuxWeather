@@ -12,7 +12,19 @@ export type IconName =
   | "alert"
   | "bell"
   | "sun"
-  | "moon";
+  | "moon"
+  | "clock"
+  | "calendar"
+  | "wind"
+  | "gust"
+  | "droplet"
+  | "thermometer"
+  | "eye"
+  | "cloud"
+  | "gauge"
+  | "leaf"
+  | "sunrise"
+  | "radar";
 
 interface Props {
   name: IconName;
@@ -137,6 +149,97 @@ export function Icon({ name, size = 18, className }: Props) {
       return (
         <svg {...props}>
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      );
+    case "clock":
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15.5 14" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="17" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case "wind":
+      return (
+        <svg {...props}>
+          <path d="M9.59 4.59A2 2 0 1 1 11 8H2" />
+          <path d="M12.59 19.41A2 2 0 1 0 14 16H2" />
+          <path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2" />
+        </svg>
+      );
+    case "gust":
+      return (
+        <svg {...props}>
+          <path d="M4 9h10a2 2 0 1 0-1.6-3.2" />
+          <path d="M2 13h16a2.5 2.5 0 1 1-2 4" />
+          <path d="M6 17h5" />
+        </svg>
+      );
+    case "droplet":
+      return (
+        <svg {...props}>
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+        </svg>
+      );
+    case "thermometer":
+      return (
+        <svg {...props}>
+          <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
+        </svg>
+      );
+    case "eye":
+      return (
+        <svg {...props}>
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      );
+    case "cloud":
+      return (
+        <svg {...props}>
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+        </svg>
+      );
+    case "gauge":
+      return (
+        <svg {...props}>
+          <path d="M12 14l4-4" />
+          <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+        </svg>
+      );
+    case "leaf":
+      return (
+        <svg {...props}>
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+        </svg>
+      );
+    case "sunrise":
+      return (
+        <svg {...props}>
+          <path d="M17 18a5 5 0 0 0-10 0" />
+          <line x1="12" y1="2" x2="12" y2="9" />
+          <line x1="4.22" y1="10.22" x2="5.64" y2="11.64" />
+          <line x1="1" y1="18" x2="3" y2="18" />
+          <line x1="21" y1="18" x2="23" y2="18" />
+          <line x1="18.36" y1="11.64" x2="19.78" y2="10.22" />
+          <line x1="23" y1="22" x2="1" y2="22" />
+        </svg>
+      );
+    case "radar":
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4.5" />
+          <line x1="12" y1="12" x2="18.4" y2="5.6" />
         </svg>
       );
   }
