@@ -8,9 +8,11 @@ interface Props {
   city: City;
   weather: NormalizedWeather;
   lastUpdated?: number;
+  stale?: boolean;
+  onRefresh?: () => void;
 }
 
-export function HeroHeader({ city, weather, lastUpdated }: Props) {
+export function HeroHeader({ city, weather, lastUpdated, stale, onRefresh }: Props) {
   const { current, todayHigh, todayLow, daily, timezone } = weather;
   const today = daily[0];
   const [now, setNow] = useState(() => Date.now());
@@ -58,7 +60,16 @@ export function HeroHeader({ city, weather, lastUpdated }: Props) {
           <span>🌇 {clockTime(today.sunset, timezone)}</span>
         </div>
       )}
-      {updatedText && <div className="hero-updated">{updatedText}</div>}
+      {updatedText && (
+        <button
+          type="button"
+          className={`hero-updated hero-updated-btn ${stale ? "hero-updated--stale" : ""}`}
+          onClick={onRefresh}
+          title="Tap to refresh"
+        >
+          {stale ? `Stale data · ${updatedText}` : updatedText}
+        </button>
+      )}
     </header>
   );
 }

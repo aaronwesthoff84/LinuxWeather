@@ -1675,3 +1675,23 @@ body.reduced-motion *::after {
   margin-top: 0;
   padding: 6px 12px;
 }
+
+/* ── Offline-first stale indicator & refresh button (#77) ── */
+.hero-updated-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: inherit;
+}
+
+.hero-updated-btn:hover {
+  background: var(--surface-subtle);
+}
+
+.hero-updated--stale {
+  background: rgba(255, 215, 94, 0.18);
+  border: 1px solid rgba(255, 215, 94, 0.45);
+  color: var(--accent-warn);
+}
