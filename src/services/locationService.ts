@@ -1,8 +1,7 @@
 // ── SERVICE LAYER: city search / add / detect ──
 
-import { searchPlaces } from "../data/openMeteoClient";
+import { fetchTimezone, searchPlaces } from "../data/openMeteoClient";
 import { detectLocation } from "../data/geolocationClient";
-import { getWeather } from "./weatherService";
 import type { City } from "../data/types";
 
 export async function searchCities(query: string): Promise<City[]> {
@@ -26,8 +25,8 @@ export async function detectCurrentCity(): Promise<City> {
 
   if (!name) {
     try {
-      const w = await getWeather(loc.latitude, loc.longitude, "celsius");
-      name = w.timezone.split("/").pop()?.replace(/_/g, " ");
+      const timezone = await fetchTimezone(loc.latitude, loc.longitude);
+      name = timezone.split("/").pop()?.replace(/_/g, " ");
     } catch {
       name = "Current Location";
     }

@@ -85,6 +85,25 @@ export async function fetchForecast(
   );
 }
 
+export async function fetchTimezone(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal
+): Promise<string> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    timezone: "auto",
+    forecast_days: "1",
+    current: "temperature_2m",
+  });
+  const res = await getJson<{ timezone: string }>(
+    `${FORECAST_URL}?${params.toString()}`,
+    signal
+  );
+  return res.timezone;
+}
+
 export async function searchPlaces(
   query: string,
   signal?: AbortSignal
