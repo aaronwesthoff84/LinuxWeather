@@ -53,6 +53,9 @@ interface AppState {
 
   addCity: (city: City) => void;
   removeCity: (id: string) => void;
+  renameCity: (id: string, customName: string) => void;
+  toggleFavoriteCity: (id: string) => void;
+  moveCity: (id: string, direction: "up" | "down") => void;
   restoreCity: (
     city: City,
     index: number,
@@ -83,13 +86,54 @@ export const useAppStore = create<AppState>()(
       airQualityByCity: {},
 
       addCity: (city) => {
-        const exists = get().cities.some((c) => c.id === city.id);
-        if (!exists) {
-          set((s) => ({ cities: [...s.cities, city] }));
+        const existing = get().cities.find(
+          (c) =>
+            c.id === city.id ||
+            (Math.abs(c.latitude - city.latitude) < 0.05 &&
+              Math.abs(c.longitude - city.longitude) < 0.05)
+        );
+        if (existing) {
+          set({ selectedId: existing.id });
+          void get().loadWeather(existing.id, true);
+          return;
         }
-        set({ selectedId: city.id });
+        set((s) => ({ cities: [...s.cities, city], selectedId: city.id }));
         void get().loadWeather(city.id, true);
       },
+
+      renameCity: (id, customName) =>
+        set((s) => ({
+          cities: s.cities.map((c) =>
+            c.id === id
+              ? { ...c, customName: customName.trim() || undefined }
+              : c
+          ),
+        })),
+
+      toggleFavoriteCity: (id) =>
+        set((s) => {
+          const updated = s.cities.map((c) =>
+            c.id === id ? { ...c, favorite: !c.favorite } : c
+          );
+          const sorted = [
+            ...updated.filter((c) => c.favorite),
+            ...updated.filter((c) => !c.favorite),
+          ];
+          return { cities: sorted };
+        }),
+
+      moveCity: (id, direction) =>
+        set((s) => {
+          const idx = s.cities.findIndex((c) => c.id === id);
+          if (idx === -1) return s;
+          const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+          if (targetIdx < 0 || targetIdx >= s.cities.length) return s;
+          const next = [...s.cities];
+          const [item] = next.splice(idx, 1);
+          if (!item) return s;
+          next.splice(targetIdx, 0, item);
+          return { cities: next };
+        }),
 
       removeCity: (id) => {
         abortCityRequests(id);

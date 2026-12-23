@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { City, NormalizedWeather } from "../../data/types";
+import { displayCityName, type City, type NormalizedWeather } from "../../data/types";
 import { glyphFor, labelFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
 import { clockTime } from "../../utils/format";
@@ -41,7 +41,7 @@ export function HeroHeader({ city, weather, lastUpdated }: Props) {
 
   return (
     <header className="hero fade-in">
-      <div className="city">{city.name}</div>
+      <div className="city">{displayCityName(city)}</div>
       <div className="temp">{degrees(current.temperature)}</div>
       <div className="summary hero-summary-row">
         <span className="hero-glyph" aria-hidden="true">
