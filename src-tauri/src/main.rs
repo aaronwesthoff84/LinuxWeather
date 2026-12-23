@@ -88,7 +88,6 @@ fn main() {
     apply_linux_fixups();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![update_tray_weather, set_tray_visible])
         .on_window_event(|window, event| {
