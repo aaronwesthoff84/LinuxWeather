@@ -17,6 +17,7 @@ import { AnimatedBackground } from "./ui/components/AnimatedBackground";
 import { AlertBanner } from "./ui/components/AlertBanner";
 import { TrayPopup } from "./ui/components/TrayPopup";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
+import { ToastContainer } from "./ui/components/ToastContainer";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -217,6 +218,7 @@ export default function App() {
       {searchOpen && <CitySearch onClose={() => setSearchOpen(false)} />}
       {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
       {trayPopupOpen && <TrayPopup onClose={() => setTrayPopupOpen(false)} />}
+      <ToastContainer />
     </div>
   );
 }
