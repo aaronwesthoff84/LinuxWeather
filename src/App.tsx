@@ -73,9 +73,18 @@ export default function App() {
     };
   }, [refreshAll]);
 
-  // Update Tray tooltip dynamically when weather changes
+  // Sync tray icon visibility when showTray changes
   useEffect(() => {
-    if (settings.showTray !== false && entry?.status === "ready" && entry.data) {
+    try {
+      void invoke("set_tray_visible", { visible: settings.showTray }).catch(() => {});
+    } catch (_) {
+      // Not running in Tauri context, ignore
+    }
+  }, [settings.showTray]);
+
+  // Update Tray tooltip and menu item dynamically when weather or city changes
+  useEffect(() => {
+    if (settings.showTray && entry?.status === "ready" && entry.data) {
       try {
         const tempStr = degrees(entry.data.current.temperature);
         const condition = labelFor(entry.data.current.weatherCode);
@@ -84,7 +93,7 @@ export default function App() {
         // Not running in Tauri context, ignore
       }
     }
-  }, [entry?.status, entry?.data, settings.showTray]);
+  }, [entry?.status, entry?.data, settings.showTray, selectedCity?.id, settings.unit]);
 
   useEffect(() => {
     if (onboardingRan.current) return;
