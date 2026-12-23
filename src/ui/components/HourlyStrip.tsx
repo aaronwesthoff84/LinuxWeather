@@ -4,7 +4,6 @@ import { glyphFor, labelFor } from "../../data/weatherCodes";
 import { upcomingHours } from "../../services/weatherService";
 import { degrees, windUnit } from "../../services/unitService";
 import { hourLabel, windDirToCompass } from "../../utils/format";
-import { useAppStore } from "../../store/useAppStore";
 
 interface Props {
   weather: NormalizedWeather;
@@ -14,7 +13,6 @@ interface Props {
 export function HourlyStrip({ weather, surface }: Props) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const hours = useMemo(() => upcomingHours(weather, 24), [weather]);
-  const settings = useAppStore((s) => s.settings);
 
   const [isAtStart, setIsAtStart] = useState(true);
   const [isAtEnd, setIsAtEnd] = useState(false);
@@ -146,7 +144,7 @@ export function HourlyStrip({ weather, surface }: Props) {
                 <div className="hour-detail-item">
                   <span className="hour-detail-item-label">Wind</span>
                   <span className="hour-detail-item-val">
-                    {Math.round(selectedHour.windSpeed)} {windUnit(settings.unit)} {windDirToCompass(selectedHour.windDirection)}
+                    {Math.round(selectedHour.windSpeed)} {windUnit()} {windDirToCompass(selectedHour.windDirection)}
                   </span>
                 </div>
               </div>

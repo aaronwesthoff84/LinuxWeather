@@ -38,22 +38,6 @@ export function SettingsSheet({ onClose }: Props) {
         </div>
 
         <div className="settings-scroll">
-          {/* ── Units ────────────────────────────────────── */}
-          <Section title="Units">
-            <Row label="Temperature">
-              <Segmented
-                value={settings.unit}
-                options={[
-                  { value: "celsius", label: "°C" },
-                  { value: "fahrenheit", label: "°F" },
-                ]}
-                onChange={(v) =>
-                  updateSettings({ unit: v as "celsius" | "fahrenheit" })
-                }
-              />
-            </Row>
-          </Section>
-
           {/* ── Display ──────────────────────────────────── */}
           <Section title="Display">
             <ToggleRow

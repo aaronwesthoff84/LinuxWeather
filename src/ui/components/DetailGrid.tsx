@@ -1,4 +1,4 @@
-import type { NormalizedWeather, TemperatureUnit } from "../../data/types";
+import type { NormalizedWeather } from "../../data/types";
 import { DetailCard } from "./DetailCard";
 import {
   degrees,
@@ -16,11 +16,10 @@ import {
 
 interface Props {
   weather: NormalizedWeather;
-  unit: TemperatureUnit;
   surface: string;
 }
 
-export function DetailGrid({ weather, unit, surface }: Props) {
+export function DetailGrid({ weather, surface }: Props) {
   const { current, daily } = weather;
   const today = daily[0];
   const uv = today?.uvIndexMax ?? 0;
@@ -56,7 +55,7 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         icon="💨"
         caption="Wind"
         value={`${Math.round(current.windSpeed)}`}
-        sub={`${windUnit(unit)} · ${windDirToCompass(current.windDirection)}`}
+        sub={`${windUnit()} · ${windDirToCompass(current.windDirection)}`}
       />
       <DetailCard
         surface={surface}
@@ -65,8 +64,8 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         value={typeof gusts === "number" ? `${Math.round(gusts)}` : "—"}
         sub={
           typeof today?.windGustsMax === "number"
-            ? `${windUnit(unit)} · Max ${Math.round(today.windGustsMax)}`
-            : windUnit(unit)
+            ? `${windUnit()} · Max ${Math.round(today.windGustsMax)}`
+            : windUnit()
         }
       />
       <DetailCard
@@ -94,7 +93,7 @@ export function DetailGrid({ weather, unit, surface }: Props) {
         surface={surface}
         icon="👁️"
         caption="Visibility"
-        value={hasVisibility ? formatVisibility(current.visibility!, unit) : "—"}
+        value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
         sub={hasVisibility ? visibilityNote(current.visibility!) : "Unavailable"}
       />
       <DetailCard

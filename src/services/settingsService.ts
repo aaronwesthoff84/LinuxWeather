@@ -1,11 +1,8 @@
 // ── SERVICE LAYER: app settings defaults + helpers ──
 
 import pkg from "../../package.json";
-import type { TemperatureUnit } from "../data/types";
 
 export interface Settings {
-  /** Temperature display unit. */
-  unit: TemperatureUnit;
   /** Disable animated gradient + rain/snow particles + fade-ins. */
   reducedMotion: boolean;
   /** Show or hide the precipitation radar card. */
@@ -23,7 +20,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  unit: "fahrenheit",
   reducedMotion: false,
   showRadar: true,
   autoRefreshMinutes: 15,

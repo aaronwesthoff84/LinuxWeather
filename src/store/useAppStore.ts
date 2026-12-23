@@ -129,10 +129,6 @@ export const useAppStore = create<AppState>()(
         const prev = get().settings;
         const next = { ...prev, ...patch };
         set({ settings: next });
-        // If the unit changed, refresh every city in the new unit.
-        if (patch.unit && patch.unit !== prev.unit) {
-          void get().refreshAll(true);
-        }
         // If showAlerts changed to true, load alerts for selected city
         if (patch.showAlerts === true && get().selectedId) {
           void get().loadAlerts(get().selectedId!);
@@ -215,11 +211,9 @@ export const useAppStore = create<AppState>()(
         }));
 
         try {
-          const { unit } = get().settings;
           const data = await getWeather(
             city.latitude,
             city.longitude,
-            unit,
             controller.signal
           );
           if (
@@ -296,13 +290,18 @@ export const useAppStore = create<AppState>()(
         hasOnboarded: state.hasOnboarded,
         weatherByCity: state.weatherByCity,
       }),
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         const rawSettings = (p.settings ?? {}) as Partial<Settings> & {
           apiKey?: unknown;
+          unit?: unknown;
         };
-        const { apiKey: _droppedApiKey, ...restSettings } = rawSettings;
+        const {
+          apiKey: _droppedApiKey,
+          unit: _droppedUnit,
+          ...restSettings
+        } = rawSettings;
         return {
           ...p,
           settings: {
@@ -313,13 +312,21 @@ export const useAppStore = create<AppState>()(
       },
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>;
-        const rawSettings = (p.settings ?? {}) as Partial<Settings>;
+        const rawSettings = (p.settings ?? {}) as Partial<Settings> & {
+          apiKey?: unknown;
+          unit?: unknown;
+        };
+        const {
+          apiKey: _droppedApiKey,
+          unit: _droppedUnit,
+          ...restSettings
+        } = rawSettings;
         return {
           ...current,
           ...p,
           settings: {
             ...DEFAULT_SETTINGS,
-            ...rawSettings,
+            ...restSettings,
           },
         };
       },
