@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
+import { useToastStore } from "../../store/useToastStore";
 import {
   APP_VERSION,
   REFRESH_OPTIONS,
@@ -17,7 +18,9 @@ export function SettingsSheet({ onClose }: Props) {
   const alertsByCity = useAppStore((s) => s.alertsByCity);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const removeCity = useAppStore((s) => s.removeCity);
+  const restoreCity = useAppStore((s) => s.restoreCity);
   const resetAll = useAppStore((s) => s.resetAll);
+  const showToast = useToastStore((s) => s.showToast);
 
   const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -131,7 +134,22 @@ export function SettingsSheet({ onClose }: Props) {
                   </div>
                   <button
                     className="settings-remove"
-                    onClick={() => removeCity(c.id)}
+                    onClick={() => {
+                      const state = useAppStore.getState();
+                      const idx = state.cities.findIndex((item) => item.id === c.id);
+                      const weatherSnap = state.weatherByCity[c.id];
+                      const alertsSnap = state.alertsByCity[c.id];
+                      removeCity(c.id);
+                      showToast({
+                        message: `Removed ${c.name}.`,
+                        tone: "info",
+                        durationMs: 6000,
+                        action: {
+                          label: "Undo",
+                          onClick: () => restoreCity(c, idx, weatherSnap, alertsSnap),
+                        },
+                      });
+                    }}
                     aria-label={`Remove ${c.name}`}
                   >
                     Remove

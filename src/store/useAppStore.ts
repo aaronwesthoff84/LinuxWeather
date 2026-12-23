@@ -45,6 +45,12 @@ interface AppState {
 
   addCity: (city: City) => void;
   removeCity: (id: string) => void;
+  restoreCity: (
+    city: City,
+    index: number,
+    weatherEntry?: WeatherEntry,
+    alerts?: WeatherAlert[]
+  ) => void;
   selectCity: (id: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   markOnboarded: () => void;
@@ -88,6 +94,26 @@ export const useAppStore = create<AppState>()(
           return { cities, selectedId, weatherByCity, alertsByCity };
         });
       },
+
+      restoreCity: (city, index, weatherEntry, alerts) =>
+        set((s) => {
+          if (s.cities.some((c) => c.id === city.id)) return s;
+          const cities = [...s.cities];
+          const clamped = Math.max(0, Math.min(index, cities.length));
+          cities.splice(clamped, 0, city);
+          const weatherByCity = weatherEntry
+            ? { ...s.weatherByCity, [city.id]: weatherEntry }
+            : s.weatherByCity;
+          const alertsByCity = alerts
+            ? { ...s.alertsByCity, [city.id]: alerts }
+            : s.alertsByCity;
+          return {
+            cities,
+            selectedId: s.selectedId ?? city.id,
+            weatherByCity,
+            alertsByCity,
+          };
+        }),
 
       selectCity: (id) => {
         set({ selectedId: id });
