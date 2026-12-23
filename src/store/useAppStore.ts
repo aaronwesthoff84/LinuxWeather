@@ -107,10 +107,6 @@ export const useAppStore = create<AppState>()(
         if (patch.unit && patch.unit !== prev.unit) {
           void get().refreshAll(true);
         }
-        // If the API key changed, refresh as well.
-        if (patch.apiKey !== undefined && patch.apiKey !== prev.apiKey) {
-          void get().refreshAll(true);
-        }
         // If showAlerts changed to true, load alerts for selected city
         if (patch.showAlerts === true && get().selectedId) {
           void get().loadAlerts(get().selectedId!);
@@ -193,12 +189,11 @@ export const useAppStore = create<AppState>()(
         }));
 
         try {
-          const { unit, apiKey } = get().settings;
+          const { unit } = get().settings;
           const data = await getWeather(
             city.latitude,
             city.longitude,
             unit,
-            apiKey || undefined,
             controller.signal
           );
           if (

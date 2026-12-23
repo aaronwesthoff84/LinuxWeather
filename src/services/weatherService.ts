@@ -87,9 +87,8 @@ export async function getWeather(
   latitude: number,
   longitude: number,
   unit: TemperatureUnit,
-  apiKey?: string,
   signal?: AbortSignal
 ): Promise<NormalizedWeather> {
-  const raw = await fetchForecast(latitude, longitude, unit, apiKey, signal);
+  const raw = await fetchForecast(latitude, longitude, unit, signal);
   return normalize(raw);
 }

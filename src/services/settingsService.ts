@@ -11,12 +11,6 @@ export interface Settings {
   showRadar: boolean;
   /** Background auto-refresh interval. 0 = off. */
   autoRefreshMinutes: number;
-  /**
-   * Optional API key. Open-Meteo doesn't require one; this is here so users
-   * who swap in a paid provider (in `src/data/openMeteoClient.ts`) can
-   * configure their key from the UI instead of editing source.
-   */
-  apiKey: string;
   /** Try to detect the user's location on first launch. */
   autoDetectOnFirstLaunch: boolean;
   /** Radar layer type: precipitation or satellite. */
@@ -32,7 +26,6 @@ export const DEFAULT_SETTINGS: Settings = {
   reducedMotion: false,
   showRadar: true,
   autoRefreshMinutes: 15,
-  apiKey: "",
   autoDetectOnFirstLaunch: true,
   radarLayer: "precipitation",
   showAlerts: true,
