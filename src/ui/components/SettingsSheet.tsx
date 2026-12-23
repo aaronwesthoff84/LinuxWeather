@@ -10,6 +10,7 @@ import {
   APP_VERSION,
   REFRESH_OPTIONS,
 } from "../../services/settingsService";
+import { t } from "../strings";
 
 interface Props {
   onClose: () => void;
@@ -45,44 +46,44 @@ export function SettingsSheet({ onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="settings-header">
-          <span className="settings-title">Settings</span>
+          <span className="settings-title">{t("settings")}</span>
           <button className="settings-done" onClick={onClose}>
-            Done
+            {t("done")}
           </button>
         </div>
 
         <div className="settings-scroll">
           {/* ── Display ──────────────────────────────────── */}
-          <Section title="Display">
+          <Section title={t("settingsDisplay")}>
             <ToggleRow
-              label="Show Radar Map"
-              hint="Live precipitation overlay on the forecast page."
+              label={t("settingsShowRadar")}
+              hint={t("settingsShowRadarHint")}
               checked={settings.showRadar}
               onChange={(v) => updateSettings({ showRadar: v })}
             />
             <ToggleRow
-              label="Show Weather Alerts"
-              hint="Surfaces active weather warnings from NOAA/NWS above the forecast."
+              label={t("settingsShowAlerts")}
+              hint={t("settingsShowAlertsHint")}
               checked={settings.showAlerts}
               onChange={(v) => updateSettings({ showAlerts: v })}
             />
             <ToggleRow
-              label="System Tray Icon"
-              hint="Shows a quick weather glance icon in your desktop system tray or menu bar."
+              label={t("settingsShowTray")}
+              hint={t("settingsShowTrayHint")}
               checked={settings.showTray}
               onChange={(v) => updateSettings({ showTray: v })}
             />
             <ToggleRow
-              label="Reduced Motion"
-              hint="Disables the animated background and weather particles."
+              label={t("settingsReducedMotion")}
+              hint={t("settingsReducedMotionHint")}
               checked={settings.reducedMotion}
               onChange={(v) => updateSettings({ reducedMotion: v })}
             />
           </Section>
 
           {/* ── Data ─────────────────────────────────────── */}
-          <Section title="Data">
-            <Row label="Auto-refresh" stackOnSmall>
+          <Section title={t("settingsData")}>
+            <Row label={t("settingsAutoRefresh")} stackOnSmall>
               <Segmented
                 ariaLabel="Auto-refresh interval"
                 value={String(settings.autoRefreshMinutes)}
@@ -98,8 +99,8 @@ export function SettingsSheet({ onClose }: Props) {
               />
             </Row>
             <ToggleRow
-              label="Detect Location on First Launch"
-              hint="When the app has no saved cities, try to use your current location automatically."
+              label={t("settingsAutoDetect")}
+              hint={t("settingsAutoDetectHint")}
               checked={settings.autoDetectOnFirstLaunch}
               onChange={(v) =>
                 updateSettings({ autoDetectOnFirstLaunch: v })
@@ -108,9 +109,9 @@ export function SettingsSheet({ onClose }: Props) {
           </Section>
 
           {/* ── Cities ───────────────────────────────────── */}
-          <Section title={`Saved Cities (${cities.length})`}>
+          <Section title={t("settingsSavedCities", { count: cities.length })}>
             {cities.length === 0 && (
-              <div className="settings-empty">No cities yet.</div>
+              <div className="settings-empty">{t("settingsNoCities")}</div>
             )}
             {cities.map((c, idx) => {
               const hasAlerts = (alertsByCity[c.id]?.length ?? 0) > 0;
@@ -244,7 +245,7 @@ export function SettingsSheet({ onClose }: Props) {
                           tone: "info",
                           durationMs: 6000,
                           action: {
-                            label: "Undo",
+                            label: t("settingsUndo"),
                             onClick: () =>
                               restoreCity(c, removeIdx, weatherSnap, alertsSnap),
                           },
@@ -252,7 +253,7 @@ export function SettingsSheet({ onClose }: Props) {
                       }}
                       aria-label={`Remove ${label}`}
                     >
-                      Remove
+                      {t("settingsRemove")}
                     </button>
                   </div>
                 </div>
@@ -291,7 +292,7 @@ export function SettingsSheet({ onClose }: Props) {
                 onClose();
               }}
             >
-              <div className="coord-add-title">Add by coordinates</div>
+              <div className="coord-add-title">{t("settingsAddByCoords")}</div>
               <div className="coord-add-row">
                 <input
                   className="settings-input"
@@ -319,7 +320,7 @@ export function SettingsSheet({ onClose }: Props) {
           </Section>
 
           {/* ── About ────────────────────────────────────── */}
-          <Section title="About">
+          <Section title={t("settingsAbout")}>
             <Row label="Version">
               <span className="settings-value">{APP_VERSION}</span>
             </Row>
@@ -376,27 +377,26 @@ export function SettingsSheet({ onClose }: Props) {
           </Section>
 
           {/* ── Reset ────────────────────────────────────── */}
-          <Section title="Reset">
+          <Section title={t("settingsReset")}>
             {!confirmingReset && (
               <button
                 className="settings-danger"
                 onClick={() => setConfirmingReset(true)}
               >
-                Clear All Data
+                {t("settingsClearAll")}
               </button>
             )}
             {confirmingReset && (
               <div className="settings-confirm">
                 <div className="settings-confirm-text">
-                  This will delete all saved cities and reset settings to
-                  defaults. Continue?
+                  {t("settingsConfirmReset")}
                 </div>
                 <div className="settings-confirm-buttons">
                   <button
                     className="settings-cancel"
                     onClick={() => setConfirmingReset(false)}
                   >
-                    Cancel
+                    {t("settingsCancel")}
                   </button>
                   <button
                     className="settings-danger"
@@ -406,7 +406,7 @@ export function SettingsSheet({ onClose }: Props) {
                       onClose();
                     }}
                   >
-                    Reset
+                    {t("settingsReset")}
                   </button>
                 </div>
               </div>

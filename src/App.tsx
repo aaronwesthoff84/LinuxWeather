@@ -21,6 +21,7 @@ import { ToastContainer } from "./ui/components/ToastContainer";
 import { useToastStore } from "./store/useToastStore";
 import { SkeletonDashboard } from "./ui/components/SkeletonDashboard";
 import { Icon } from "./ui/components/Icon";
+import { t } from "./ui/strings";
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -121,7 +122,7 @@ export default function App() {
         if (!cancelled) addCity(city);
       } catch (_e) {
         if (!cancelled) {
-          setOnboardingMessage("Couldn't detect your location automatically. Tap ＋ Add to choose a city.");
+          setOnboardingMessage(t("onboardingFallback"));
         }
       } finally {
         if (!cancelled) {
@@ -169,15 +170,15 @@ export default function App() {
       console.error("Location detection failed:", e);
       const raw = e instanceof Error ? e.message.toLowerCase() : "";
       const friendly = raw.includes("denied")
-        ? "Location permission denied. Search for a city instead."
+        ? t("locationDenied")
         : raw.includes("timeout")
-        ? "Location lookup timed out. Try again or search for a city."
-        : "Couldn't detect your location. Check your connection or search for a city.";
+        ? t("locationTimeout")
+        : t("locationFailed");
       useToastStore.getState().showToast({
         message: friendly,
         tone: "error",
         durationMs: 6500,
-        action: { label: "Retry", onClick: () => void handleDetect() },
+        action: { label: t("retry"), onClick: () => void handleDetect() },
       });
     } finally {
       setDetecting(false);
@@ -196,10 +197,10 @@ export default function App() {
             type="button"
             onClick={handleDetect}
             disabled={detecting}
-            aria-label={detecting ? "Locating" : "Detect current location"}
-            title="Detect current location"
+            aria-label={detecting ? t("locating") : t("detectLocation")}
+            title={t("detectLocation")}
           >
-            {detecting ? "Locating…" : <Icon name="location" size={18} />}
+            {detecting ? t("locating") : <Icon name="location" size={18} />}
           </button>
           <button
             type="button"
@@ -207,24 +208,24 @@ export default function App() {
               if (selectedCity) void loadWeather(selectedCity.id, true);
               else void refreshAll(true);
             }}
-            aria-label="Refresh weather"
-            title="Refresh weather"
+            aria-label={t("refreshWeather")}
+            title={t("refreshWeather")}
           >
             <Icon name="refresh" size={18} />
           </button>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t("settings")}
+            title={t("settings")}
           >
             <Icon name="settings" size={18} />
           </button>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="Add city"
-            title="Add city"
+            aria-label={t("addCity")}
+            title={t("addCity")}
           >
             <Icon name="plus" size={18} />
           </button>
@@ -232,41 +233,40 @@ export default function App() {
         <CityTabs />
         <div className="scroll-area">
           {!selectedCity && detecting && (
-            <SkeletonDashboard label="Detecting your location…" />
+            <SkeletonDashboard label={t("detectingLocation")} />
           )}
           {!selectedCity && !detecting && (
             <div className="state-card fade-in">
               <div className="state-card-icon" aria-hidden="true">🌤️</div>
-              <h2 className="state-card-title">Add a city to get started</h2>
+              <h2 className="state-card-title">{t("emptyTitle")}</h2>
               <p className="state-card-text">
-                {onboardingMessage ??
-                  "Search for a city to view live conditions, hourly trends, radar, and a 10-day forecast."}
+                {onboardingMessage ?? t("emptyBody")}
               </p>
               <button
                 type="button"
                 className="btn-primary"
                 onClick={() => setSearchOpen(true)}
               >
-                <Icon name="plus" size={16} /> Add city
+                <Icon name="plus" size={16} /> {t("addCity")}
               </button>
             </div>
           )}
           {selectedCity && entry?.status === "loading" && (
-            <SkeletonDashboard label={`Loading ${selectedCity.name}…`} />
+            <SkeletonDashboard label={t("loadingCity", { city: selectedCity.name })} />
           )}
           {selectedCity && entry?.status === "error" && (
             <div className="state-card fade-in" role="alert">
               <div className="state-card-icon" aria-hidden="true">⚠️</div>
-              <h2 className="state-card-title">Couldn’t load weather</h2>
+              <h2 className="state-card-title">{t("errorTitle")}</h2>
               <p className="state-card-text">
-                {entry.error || `Unable to fetch the forecast for ${selectedCity.name}.`}
+                {entry.error || t("errorBody", { city: selectedCity.name })}
               </p>
               <button
                 type="button"
                 className="btn-retry"
                 onClick={() => loadWeather(selectedCity.id, true)}
               >
-                Retry
+                {t("retry")}
               </button>
             </div>
           )}

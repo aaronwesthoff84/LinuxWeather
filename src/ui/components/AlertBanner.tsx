@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import type { WeatherAlert } from "../../services/alertService";
+import { t } from "../strings";
 
 export function AlertBanner() {
   const selectedId = useAppStore((s) => s.selectedId);
@@ -52,7 +53,7 @@ export function AlertBanner() {
                 {alert.url && alert.url.startsWith("http") && (
                   <div className="alert-banner-link">
                     <a href={alert.url} target="_blank" rel="noreferrer" className="alert-link">
-                      View official NWS alert page ›
+                      {t("alertOfficialLink")}
                     </a>
                   </div>
                 )}

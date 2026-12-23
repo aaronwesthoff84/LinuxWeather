@@ -3,6 +3,7 @@ import { displayCityName, type City, type NormalizedWeather } from "../../data/t
 import { glyphFor, labelFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
 import { clockTime } from "../../utils/format";
+import { t } from "../strings";
 
 interface Props {
   city: City;
@@ -30,13 +31,15 @@ export function HeroHeader({ city, weather, lastUpdated, stale, onRefresh }: Pro
 
     if (isOffline) {
       const hours = Math.round(diffMin / 60);
-      return `Offline · Last updated ${hours > 0 ? `${hours} hours` : `${diffMin} min`} ago`;
+      return hours > 0
+        ? t("offlineHoursAgo", { hours })
+        : t("offlineMinutesAgo", { minutes: diffMin });
     }
 
-    if (diffMin <= 1) return "Updated just now";
-    if (diffMin < 60) return `Updated ${diffMin} min ago`;
+    if (diffMin <= 1) return t("updatedJustNow");
+    if (diffMin < 60) return t("updatedMinutesAgo", { minutes: diffMin });
     const hours = Math.round(diffMin / 60);
-    return `Updated ${hours} hours ago`;
+    return t("updatedHoursAgo", { hours });
   };
 
   const updatedText = getUpdatedText();
@@ -65,9 +68,9 @@ export function HeroHeader({ city, weather, lastUpdated, stale, onRefresh }: Pro
           type="button"
           className={`hero-updated hero-updated-btn ${stale ? "hero-updated--stale" : ""}`}
           onClick={onRefresh}
-          title="Tap to refresh"
+          title={t("tapToRefresh")}
         >
-          {stale ? `Stale data · ${updatedText}` : updatedText}
+          {stale ? t("stalePrefix", { text: updatedText }) : updatedText}
         </button>
       )}
     </header>

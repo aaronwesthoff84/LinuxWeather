@@ -19,6 +19,7 @@ import {
   uvLabel,
   windDirToCompass,
 } from "../../utils/format";
+import { t } from "../strings";
 
 interface Props {
   weather: NormalizedWeather;
@@ -46,7 +47,7 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <DetailCard
         surface={surface}
         icon="☀️"
-        caption="UV Index"
+        caption={t("detailUvIndex")}
         value={Math.round(uv)}
         sub={uvLabel(uv)}
         severity={uv / 11}
@@ -54,7 +55,7 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <DetailCard
         surface={surface}
         icon="🌅"
-        caption="Sunrise"
+        caption={t("detailSunrise")}
         value={today ? clockTime(today.sunrise, weather.timezone) : "—"}
         sub={
           today
@@ -68,21 +69,21 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <DetailCard
         surface={surface}
         icon={moon.emoji}
-        caption="Moon Phase"
+        caption={t("detailMoonPhase")}
         value={`${moon.illumination}%`}
         sub={moon.name}
       />
       <DetailCard
         surface={surface}
         icon="💨"
-        caption="Wind"
+        caption={t("detailWind")}
         value={`${Math.round(current.windSpeed)}`}
         sub={`${windUnit()} · ${windDirToCompass(current.windDirection)}`}
       />
       <DetailCard
         surface={surface}
         icon="🌬️"
-        caption="Wind Gusts"
+        caption={t("detailWindGusts")}
         value={typeof gusts === "number" ? `${Math.round(gusts)}` : "—"}
         sub={
           typeof today?.windGustsMax === "number"
@@ -93,50 +94,50 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <DetailCard
         surface={surface}
         icon="🌧️"
-        caption="Precipitation"
+        caption={t("detailPrecipitation")}
         value={`${current.precipitation.toFixed(1)} mm`}
         sub={`${today?.precipProbabilityMax ?? 0}% chance today`}
       />
       <DetailCard
         surface={surface}
         icon="🌡️"
-        caption="Feels Like"
+        caption={t("detailFeelsLike")}
         value={degrees(current.feelsLike)}
         sub={feelsSub}
       />
       <DetailCard
         surface={surface}
         icon="💧"
-        caption="Humidity"
+        caption={t("detailHumidity")}
         value={`${Math.round(current.humidity)}%`}
         sub={humidityNote(current.humidity)}
       />
       <DetailCard
         surface={surface}
         icon="👁️"
-        caption="Visibility"
+        caption={t("detailVisibility")}
         value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
-        sub={hasVisibility ? visibilityNote(current.visibility!) : "Unavailable"}
+        sub={hasVisibility ? visibilityNote(current.visibility!) : t("detailUnavailable")}
       />
       <DetailCard
         surface={surface}
         icon="☁️"
-        caption="Cloud Cover"
+        caption={t("detailCloudCover")}
         value={typeof cloudCover === "number" ? `${Math.round(cloudCover)}%` : "—"}
         sub={
           typeof cloudCover === "number"
             ? cloudCover >= 80
-              ? "Overcast"
+              ? t("detailOvercast")
               : cloudCover >= 40
-              ? "Partly cloudy"
-              : "Mostly clear"
-            : "Unavailable"
+              ? t("detailPartlyCloudy")
+              : t("detailMostlyClear")
+            : t("detailUnavailable")
         }
       />
       <DetailCard
         surface={surface}
         icon="📊"
-        caption="Pressure"
+        caption={t("detailPressure")}
         value={`${Math.round(current.pressure)}`}
         sub={`hPa · ${pressureLabel(current.pressure)}`}
         severity={(current.pressure - 980) / (1050 - 980)}
@@ -144,12 +145,12 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <DetailCard
         surface={surface}
         icon="🍃"
-        caption="Air Quality"
+        caption={t("detailAirQuality")}
         value={airQuality ? `${airQuality.usAqi}` : "—"}
         sub={
           airQuality
             ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
-            : "Loading…"
+            : t("detailLoading")
         }
         severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
       />
