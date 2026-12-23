@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a bug or unexpected behavior in LinuxWeather
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: e.g. 1.1.0
+    validations:
+      required: false
+  - type: input
+    id: os
+    attributes:
+      label: OS / Distro and desktop environment
+      placeholder: e.g. Ubuntu 24.04 / GNOME 46, Fedora 41 / KDE 6
+    validations:
+      required: false
+  - type: dropdown
+    id: display_server
+    attributes:
+      label: Display server (Linux)
+      options:
+        - Wayland
+        - X11
+        - XWayland
+        - Not applicable (macOS / Windows / Browser)
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors or logs
+      render: text
+    validations:
+      required: false
