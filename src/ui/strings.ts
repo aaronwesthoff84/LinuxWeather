@@ -76,6 +76,9 @@ export const STRINGS = {
   settingsShowAlerts: "Show Weather Alerts",
   settingsShowAlertsHint:
     "Surfaces active weather warnings from NOAA/NWS above the forecast.",
+  settingsDesktopNotifications: "Desktop Notifications",
+  settingsDesktopNotificationsHint:
+    "Sends a native OS notification when a new NOAA/NWS alert arrives.",
   settingsShowTray: "System Tray Icon",
   settingsShowTrayHint:
     "Shows a quick weather glance icon in your desktop system tray or menu bar.",

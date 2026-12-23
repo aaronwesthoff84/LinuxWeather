@@ -83,13 +83,32 @@ fn set_tray_visible(
     Ok(())
 }
 
+#[tauri::command]
+fn send_weather_notification(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification()
+        .builder()
+        .title(&title)
+        .body(&body)
+        .show()
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     apply_linux_fixups();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![update_tray_weather, set_tray_visible])
+        .invoke_handler(tauri::generate_handler![
+            update_tray_weather,
+            set_tray_visible,
+            send_weather_notification
+        ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 use tauri::Manager;

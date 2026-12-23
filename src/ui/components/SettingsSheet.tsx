@@ -68,6 +68,12 @@ export function SettingsSheet({ onClose }: Props) {
               onChange={(v) => updateSettings({ showAlerts: v })}
             />
             <ToggleRow
+              label={t("settingsDesktopNotifications")}
+              hint={t("settingsDesktopNotificationsHint")}
+              checked={settings.enableNotifications}
+              onChange={(v) => updateSettings({ enableNotifications: v })}
+            />
+            <ToggleRow
               label={t("settingsShowTray")}
               hint={t("settingsShowTrayHint")}
               checked={settings.showTray}
