@@ -66,7 +66,7 @@ export async function getActiveAlerts(
     }
 
     return alerts;
-  } catch (e) {
+  } catch (_e) {
     // Graceful fallback: silently return empty array if alert source fails
     return [];
   }

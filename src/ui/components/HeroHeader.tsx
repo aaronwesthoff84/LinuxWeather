@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { City, NormalizedWeather } from "../../data/types";
 import { labelFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
@@ -10,10 +11,16 @@ interface Props {
 
 export function HeroHeader({ city, weather, lastUpdated }: Props) {
   const { current, todayHigh, todayLow } = weather;
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const getUpdatedText = () => {
     if (!lastUpdated) return "";
-    const diffMs = Date.now() - lastUpdated;
+    const diffMs = Math.max(0, now - lastUpdated);
     const diffMin = Math.round(diffMs / 60000);
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
