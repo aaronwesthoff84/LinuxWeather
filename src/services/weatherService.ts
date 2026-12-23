@@ -23,6 +23,14 @@ function toIsoUtc(value: string | number, utcOffsetSeconds = 0): string {
 }
 
 function normalize(raw: RawForecastResponse): NormalizedWeather {
+  if (
+    !raw ||
+    !raw.current ||
+    !Array.isArray(raw.hourly?.time) ||
+    !Array.isArray(raw.daily?.time)
+  ) {
+    throw new Error("Received incomplete weather payload from provider.");
+  }
   const c = raw.current;
   const offset = raw.utc_offset_seconds ?? 0;
 
