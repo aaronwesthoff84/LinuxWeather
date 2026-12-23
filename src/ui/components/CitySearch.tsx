@@ -48,9 +48,9 @@ export function CitySearch({ onClose }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div style={{ marginTop: 12 }}>
+        <div className="search-results-wrap">
           {loading && (
-            <div className="r-sub" style={{ padding: 8 }}>
+            <div className="r-sub search-message">
               Searching…
             </div>
           )}
@@ -67,7 +67,7 @@ export function CitySearch({ onClose }: Props) {
               </div>
             ))}
           {!loading && query.length >= 2 && results.length === 0 && (
-            <div className="r-sub" style={{ padding: 8 }}>
+            <div className="r-sub search-message">
               No matches.
             </div>
           )}

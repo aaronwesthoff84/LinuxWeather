@@ -14,9 +14,7 @@ export function DailyForecast({ weather, surface }: Props) {
     return (
       <section className="card daily fade-in" style={{ background: surface }}>
         <div className="card-caption">📅 10-Day Forecast</div>
-        <div className="status" style={{ padding: "12px 0", fontSize: "13px" }}>
-          Forecast unavailable.
-        </div>
+        <div className="status inline-status">Forecast unavailable.</div>
       </section>
     );
   }

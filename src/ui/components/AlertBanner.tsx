@@ -29,7 +29,7 @@ export function AlertBanner() {
   };
 
   return (
-    <div className="alert-banners-wrapper" style={{ marginTop: "16px" }}>
+    <div className="alert-banners-wrapper">
       {alerts.map((alert) => {
         const isExpanded = expandedId === alert.id;
         return (
@@ -51,7 +51,7 @@ export function AlertBanner() {
                 <p>{alert.description}</p>
                 {alert.url && alert.url.startsWith("http") && (
                   <div className="alert-banner-link">
-                    <a href={alert.url} target="_blank" rel="noreferrer" style={{ color: "#fff" }}>
+                    <a href={alert.url} target="_blank" rel="noreferrer" className="alert-link">
                       View official NWS alert page ›
                     </a>
                   </div>

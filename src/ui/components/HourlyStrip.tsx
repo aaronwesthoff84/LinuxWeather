@@ -57,7 +57,7 @@ export function HourlyStrip({ weather, surface }: Props) {
         <div className="card-caption">⏱ Hourly Forecast</div>
         <div className="hourly-wrap">
           {hours.length === 0 ? (
-            <div className="status" style={{ padding: "12px 0", fontSize: "13px" }}>
+            <div className="status inline-status">
               Forecast expired. Refresh to update.
             </div>
           ) : (
@@ -74,10 +74,9 @@ export function HourlyStrip({ weather, surface }: Props) {
               <div className="hourly-track" ref={trackRef}>
                 {hours.map((h, i) => (
                   <div
-                    className="hour-cell"
+                    className="hour-cell hour-cell--interactive"
                     key={h.time}
                     onClick={() => setSelectedHour(h)}
-                    style={{ cursor: "pointer" }}
                   >
                     <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
                     <span className="h-glyph">{glyphFor(h.weatherCode, h.isDay)}</span>

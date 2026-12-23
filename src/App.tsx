@@ -176,7 +176,7 @@ export default function App() {
           {selectedCity && entry?.status === "loading" && <div className="status">Loading {selectedCity.name}…</div>}
           {selectedCity && entry?.status === "error" && (
             <div className="status">Couldn't load weather.<br />
-              <button className="city-dot" style={{width:"auto",height:"auto",padding:"8px 14px",marginTop:12}} onClick={() => loadWeather(selectedCity.id, true)}>Retry</button>
+              <button className="btn-retry" onClick={() => loadWeather(selectedCity.id, true)}>Retry</button>
             </div>
           )}
           {selectedCity && entry?.status === "ready" && entry.data && (

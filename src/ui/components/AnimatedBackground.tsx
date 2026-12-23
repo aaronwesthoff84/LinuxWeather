@@ -116,9 +116,9 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
 
   return (
     <div className="animated-bg-container">
-      <div className="bg-gradient" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, background: gradientCss }} />
+      <div className="bg-gradient bg-layer" style={{ background: gradientCss }} />
       {!reducedMotion && scene.particle !== "none" && (
-        <canvas className="bg-canvas" ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0 }} />
+        <canvas className="bg-canvas bg-layer" ref={canvasRef} />
       )}
     </div>
   );
