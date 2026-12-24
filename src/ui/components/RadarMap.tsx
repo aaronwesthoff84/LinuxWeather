@@ -256,7 +256,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   }
 
   return (
-    <section className="card radar fade-in" style={{ background: surface }}>
+    <section className="card radar fade-in" style={{ backgroundColor: surface }}>
       {content}
     </section>
   );

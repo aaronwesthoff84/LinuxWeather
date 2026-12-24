@@ -44,16 +44,16 @@ function WindCompass({
       <circle
         cx="56"
         cy="56"
-        r="46"
-        fill="rgba(255,255,255,0.03)"
-        stroke="rgba(255,255,255,0.16)"
+        r="48"
+        fill="rgba(255,255,255,0.04)"
+        stroke="rgba(255,255,255,0.18)"
         strokeWidth="1"
       />
       {ticks.map((deg) => {
         const major = deg % 90 === 0;
         const rad = ((deg - 90) * Math.PI) / 180;
-        const r1 = major ? 40 : 42.5;
-        const r2 = 46;
+        const r1 = major ? 42 : 44.5;
+        const r2 = 48;
         return (
           <line
             key={deg}
@@ -61,21 +61,21 @@ function WindCompass({
             y1={56 + Math.sin(rad) * r1}
             x2={56 + Math.cos(rad) * r2}
             y2={56 + Math.sin(rad) * r2}
-            stroke={major ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.22)"}
-            strokeWidth={major ? 1.5 : 1}
+            stroke={major ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.26)"}
+            strokeWidth={major ? 1.6 : 1}
           />
         );
       })}
-      <text x="56" y="21" textAnchor="middle" className="compass-label">
+      <text x="56" y="28" textAnchor="middle" className="compass-label">
         N
       </text>
-      <text x="91" y="60" textAnchor="middle" className="compass-label">
+      <text x="89" y="59" textAnchor="middle" className="compass-label">
         E
       </text>
-      <text x="56" y="99" textAnchor="middle" className="compass-label">
+      <text x="56" y="91" textAnchor="middle" className="compass-label">
         S
       </text>
-      <text x="21" y="60" textAnchor="middle" className="compass-label">
+      <text x="23" y="59" textAnchor="middle" className="compass-label">
         W
       </text>
       <g transform={`rotate(${arrowAngle} 56 56)`}>
@@ -84,17 +84,17 @@ function WindCompass({
           y1="88"
           x2="56"
           y2="24"
-          stroke="rgba(255,255,255,0.88)"
+          stroke="rgba(255,255,255,0.9)"
           strokeWidth="2"
         />
         <polygon points="56,16 51.5,26 60.5,26" fill="#fff" />
         <circle cx="56" cy="88" r="3.5" fill="none" stroke="#fff" strokeWidth="1.8" />
       </g>
-      <circle cx="56" cy="56" r="21" fill="rgba(22, 32, 46, 0.72)" />
+      <circle cx="56" cy="56" r="18" fill="rgba(20, 30, 44, 0.78)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8" />
       <text x="56" y="54" textAnchor="middle" className="compass-speed">
         {Math.round(speed)}
       </text>
-      <text x="56" y="66" textAnchor="middle" className="compass-unit">
+      <text x="56" y="65" textAnchor="middle" className="compass-unit">
         {unit}
       </text>
     </svg>

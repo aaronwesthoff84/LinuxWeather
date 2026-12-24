@@ -22,7 +22,7 @@ export function DetailCard({
   surface,
 }: Props) {
   return (
-    <div className="card detail-card" style={{ background: surface }}>
+    <div className="card detail-card" style={{ backgroundColor: surface }}>
       <div className="card-caption">
         <span className="card-caption-icon">{icon}</span> {caption}
       </div>

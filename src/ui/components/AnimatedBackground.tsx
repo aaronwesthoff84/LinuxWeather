@@ -6,16 +6,6 @@ interface Props {
   reducedMotion?: boolean;
 }
 
-interface CloudPuff {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  speed: number;
-  alpha: number;
-  variant: number;
-}
-
 interface Star {
   x: number;
   y: number;
@@ -35,12 +25,79 @@ interface Drop {
   phase: number;
 }
 
-function createCloudSprite(
+/** Smooth 0..1 deterministic hash for tileable 2D value noise. */
+function hash2(ix: number, iy: number, periodX: number, seed: number): number {
+  const wx = ((ix % periodX) + periodX) % periodX;
+  let n = wx * 374761393 + iy * 668265263 + seed * 1442695041;
+  n = (n ^ (n >> 13)) * 1274126177;
+  n = n ^ (n >> 16);
+  return (n >>> 0) / 4294967295;
+}
+
+function fade(t: number): number {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function tileableNoise(
+  x: number,
+  y: number,
+  periodX: number,
+  seed: number
+): number {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = fade(x - x0);
+  const fy = fade(y - y0);
+  const v00 = hash2(x0, y0, periodX, seed);
+  const v10 = hash2(x0 + 1, y0, periodX, seed);
+  const v01 = hash2(x0, y0 + 1, periodX, seed);
+  const v11 = hash2(x0 + 1, y0 + 1, periodX, seed);
+  return lerp(lerp(v00, v10, fx), lerp(v01, v11, fx), fy);
+}
+
+function fbmTileable(
+  u: number,
+  v: number,
+  baseFreqX: number,
+  baseFreqY: number,
+  octaves: number,
+  seed: number
+): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let fx = baseFreqX;
+  let fy = baseFreqY;
+  for (let i = 0; i < octaves; i++) {
+    sum += tileableNoise(u * fx, v * fy, fx, seed + i * 31) * amp;
+    norm += amp;
+    amp *= 0.5;
+    fx *= 2;
+    fy *= 2;
+  }
+  return sum / norm;
+}
+
+interface CloudPalette {
+  lit: [number, number, number];
+  shadow: [number, number, number];
+  coverage: number;
+  softness: number;
+  alpha: number;
+}
+
+/**
+ * Generates a horizontally seamless procedural fBm cloud sheet with directional
+ * sunlit-top / shaded-underside lighting. Zero hard circle edges or seams.
+ */
+function buildCloudLayer(
   width: number,
   height: number,
-  topRgb: string,
-  midRgb: string,
-  bottomRgb: string,
+  palette: CloudPalette,
   seed: number
 ): HTMLCanvasElement {
   const off = document.createElement("canvas");
@@ -49,55 +106,39 @@ function createCloudSprite(
   const ctx = off.getContext("2d");
   if (!ctx) return off;
 
-  let s = seed;
-  const rand = () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+  const { lit, shadow, coverage, softness, alpha } = palette;
+  const lo = coverage;
+  const hi = Math.min(0.99, coverage + softness);
+  const range = Math.max(0.01, hi - lo);
 
-  // Build volumetric cloud bank with lit top puffs and shaded underside
-  const puffs = 14;
-  for (let i = 0; i < puffs; i++) {
-    const t = i / (puffs - 1);
-    const px = width * (0.14 + t * 0.72) + (rand() - 0.5) * width * 0.14;
-    const py =
-      height * (0.38 + Math.sin(t * Math.PI) * -0.14) +
-      (rand() - 0.45) * height * 0.22;
-    const rx = width * (0.11 + rand() * 0.12);
-    const ry = height * (0.22 + rand() * 0.18);
-    const g = ctx.createRadialGradient(px, py - ry * 0.22, rx * 0.08, px, py, Math.max(rx, ry));
-    g.addColorStop(0, `rgba(${topRgb}, 0.52)`);
-    g.addColorStop(0.5, `rgba(${midRgb}, 0.30)`);
-    g.addColorStop(1, `rgba(${bottomRgb}, 0)`);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(1, ry / rx);
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.restore();
+  for (let y = 0; y < height; y++) {
+    const v = y / height;
+    // Gentle vertical fade so cloud mass sits naturally in the sky
+    const vMask = Math.sin(Math.min(1, v * 1.15) * Math.PI);
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const n = fbmTileable(u, v, 4, 3, 5, seed);
+      const nUp = fbmTileable(u, v - 0.028, 4, 3, 4, seed);
+      const raw = (n - lo) / range;
+      const density = Math.min(1, Math.max(0, raw)) * (0.35 + 0.65 * vMask);
+      // Directional light: brighter where cloud density decreases upward
+      const light = Math.min(1, Math.max(0, 0.56 + (n - nUp) * 3.8 + (1 - v) * 0.16));
+
+      const r = shadow[0] + (lit[0] - shadow[0]) * light;
+      const g = shadow[1] + (lit[1] - shadow[1]) * light;
+      const b = shadow[2] + (lit[2] - shadow[2]) * light;
+      const a = Math.min(1, Math.max(0, density * density * alpha));
+
+      const idx = (y * width + x) * 4;
+      data[idx] = Math.round(r);
+      data[idx + 1] = Math.round(g);
+      data[idx + 2] = Math.round(b);
+      data[idx + 3] = Math.round(a * 255);
+    }
   }
-
-  // Darker grounded base layer for dramatic iOS-style cloud depth
-  for (let i = 0; i < 8; i++) {
-    const px = width * (0.18 + (i / 7) * 0.64) + (rand() - 0.5) * width * 0.1;
-    const py = height * (0.62 + (rand() - 0.5) * 0.1);
-    const rx = width * (0.14 + rand() * 0.11);
-    const ry = height * (0.16 + rand() * 0.1);
-    const g = ctx.createRadialGradient(px, py, rx * 0.05, px, py, Math.max(rx, ry));
-    g.addColorStop(0, `rgba(${bottomRgb}, 0.42)`);
-    g.addColorStop(1, `rgba(${bottomRgb}, 0)`);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(1, ry / rx);
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.restore();
-  }
-
+  ctx.putImageData(img, 0, 0);
   return off;
 }
 
@@ -125,114 +166,71 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
     };
     sizeCanvas();
 
     const { bucket, isDay, particle } = scene;
-    const hasClouds =
-      bucket === "cloudy" ||
-      bucket === "rain" ||
-      bucket === "snow" ||
-      bucket === "thunder" ||
-      bucket === "fog";
 
-    // Build cached volumetric cloud sprites matched to the current weather scene
-    const cloudSprites: HTMLCanvasElement[] = [];
-    if (hasClouds) {
-      let top = "218, 226, 236";
-      let mid = "140, 155, 174";
-      let bot = "54, 66, 82";
-      if (!isDay) {
-        top = "92, 108, 134";
-        mid = "46, 58, 78";
-        bot = "18, 24, 36";
-      } else if (bucket === "thunder") {
-        top = "116, 126, 148";
-        mid = "60, 68, 88";
-        bot = "24, 30, 44";
-      } else if (bucket === "rain") {
-        top = "158, 172, 190";
-        mid = "92, 108, 126";
-        bot = "38, 50, 66";
-      } else if (bucket === "snow") {
-        top = "242, 247, 255";
-        mid = "186, 202, 222";
-        bot = "108, 126, 148";
-      } else if (bucket === "fog") {
-        top = "224, 230, 236";
-        mid = "172, 182, 192";
-        bot = "110, 120, 132";
-      }
-      cloudSprites.push(createCloudSprite(520, 210, top, mid, bot, 1337));
-      cloudSprites.push(createCloudSprite(480, 190, top, mid, bot, 4242));
-      cloudSprites.push(createCloudSprite(560, 220, top, mid, bot, 9001));
+    // Build two seamless tileable fBm cloud textures matched to condition & time
+    let pal1: CloudPalette | null = null;
+    let pal2: CloudPalette | null = null;
+
+    if (bucket === "cloudy") {
+      pal1 = isDay
+        ? { lit: [232, 238, 246], shadow: [66, 78, 94], coverage: 0.34, softness: 0.42, alpha: 0.92 }
+        : { lit: [108, 122, 146], shadow: [20, 28, 42], coverage: 0.36, softness: 0.44, alpha: 0.9 };
+      pal2 = isDay
+        ? { lit: [244, 248, 252], shadow: [86, 100, 118], coverage: 0.44, softness: 0.4, alpha: 0.72 }
+        : { lit: [128, 144, 170], shadow: [28, 38, 56], coverage: 0.46, softness: 0.4, alpha: 0.68 };
+    } else if (bucket === "rain") {
+      pal1 = isDay
+        ? { lit: [164, 178, 194], shadow: [38, 50, 66], coverage: 0.3, softness: 0.42, alpha: 0.92 }
+        : { lit: [76, 92, 114], shadow: [14, 20, 32], coverage: 0.32, softness: 0.42, alpha: 0.92 };
+      pal2 = isDay
+        ? { lit: [192, 206, 222], shadow: [54, 68, 84], coverage: 0.46, softness: 0.38, alpha: 0.62 }
+        : { lit: [92, 108, 132], shadow: [20, 28, 42], coverage: 0.48, softness: 0.38, alpha: 0.58 };
+    } else if (bucket === "thunder") {
+      pal1 = { lit: [112, 124, 146], shadow: [18, 24, 36], coverage: 0.28, softness: 0.42, alpha: 0.94 };
+      pal2 = { lit: [138, 150, 174], shadow: [28, 34, 52], coverage: 0.44, softness: 0.4, alpha: 0.66 };
+    } else if (bucket === "snow") {
+      pal1 = isDay
+        ? { lit: [244, 248, 255], shadow: [118, 136, 158], coverage: 0.34, softness: 0.44, alpha: 0.88 }
+        : { lit: [122, 140, 166], shadow: [26, 38, 56], coverage: 0.36, softness: 0.44, alpha: 0.86 };
+      pal2 = isDay
+        ? { lit: [255, 255, 255], shadow: [152, 170, 192], coverage: 0.48, softness: 0.38, alpha: 0.58 }
+        : { lit: [146, 166, 192], shadow: [36, 52, 74], coverage: 0.5, softness: 0.38, alpha: 0.54 };
+    } else if (bucket === "fog") {
+      pal1 = isDay
+        ? { lit: [228, 234, 240], shadow: [114, 126, 138], coverage: 0.32, softness: 0.48, alpha: 0.78 }
+        : { lit: [108, 118, 132], shadow: [30, 38, 48], coverage: 0.34, softness: 0.48, alpha: 0.76 };
+      pal2 = isDay
+        ? { lit: [240, 244, 248], shadow: [142, 152, 162], coverage: 0.44, softness: 0.44, alpha: 0.58 }
+        : { lit: [126, 138, 152], shadow: [38, 48, 60], coverage: 0.46, softness: 0.44, alpha: 0.54 };
     } else if (isDay) {
-      // Wispy high-altitude cirrus clouds for clear days
-      cloudSprites.push(
-        createCloudSprite(460, 140, "255,255,255", "225,240,255", "180,215,250", 777)
-      );
+      // Clear day delicate high-altitude cirrus wisps
+      pal1 = { lit: [255, 255, 255], shadow: [188, 218, 250], coverage: 0.52, softness: 0.36, alpha: 0.42 };
     }
 
-    const cloudCount =
-      bucket === "cloudy" || bucket === "fog"
-        ? 11
-        : bucket === "rain" || bucket === "thunder" || bucket === "snow"
-        ? 9
-        : isDay
-        ? 3
-        : 0;
-
-    const clouds: CloudPuff[] = Array.from({ length: cloudCount }, (_, i) => {
-      const band = i / Math.max(1, cloudCount);
-      const cw = w * (bucket === "fog" ? 0.9 + (i % 3) * 0.25 : 0.48 + ((i * 37) % 45) / 100);
-      const ch = cw * (bucket === "fog" ? 0.34 : 0.42);
-      const yPos =
-        bucket === "fog"
-          ? h * (0.08 + band * 0.82)
-          : bucket === "clear"
-          ? h * (0.04 + band * 0.32)
-          : h * (-0.08 + band * 0.96);
-      return {
-        x: ((i * 293) % Math.max(1, Math.round(w + cw))) - cw * 0.5,
-        y: yPos,
-        w: cw,
-        h: ch,
-        speed:
-          bucket === "thunder"
-            ? 0.38 + (i % 4) * 0.14
-            : bucket === "rain"
-            ? 0.26 + (i % 3) * 0.12
-            : bucket === "fog"
-            ? 0.12 + (i % 3) * 0.06
-            : 0.16 + (i % 4) * 0.08,
-        alpha:
-          bucket === "clear"
-            ? 0.22
-            : bucket === "fog"
-            ? 0.46
-            : bucket === "thunder"
-            ? 0.82
-            : bucket === "cloudy"
-            ? 0.78
-            : 0.68,
-        variant: i % Math.max(1, cloudSprites.length),
-      };
-    });
+    const layer1 = pal1 ? buildCloudLayer(256, 144, pal1, 17) : null;
+    const layer2 = pal2 ? buildCloudLayer(256, 144, pal2, 73) : null;
 
     const stars: Star[] =
       !isDay && (bucket === "clear" || bucket === "cloudy")
-        ? Array.from({ length: bucket === "clear" ? 130 : 32 }, (_, i) => ({
+        ? Array.from({ length: bucket === "clear" ? 130 : 28 }, (_, i) => ({
             x: Math.random() * w,
             y: Math.random() * h * 0.78,
             r: i % 9 === 0 ? 1.8 : i % 3 === 0 ? 1.2 : 0.8,
             phase: Math.random() * Math.PI * 2,
             speed: 0.015 + Math.random() * 0.025,
-            baseAlpha: 0.35 + Math.random() * 0.55,
+            baseAlpha: 0.32 + Math.random() * 0.55,
           }))
         : [];
 
     const isSnow = particle === "snow";
-    const dropCount = particle === "none" ? 0 : isSnow ? 120 : bucket === "thunder" ? 210 : 165;
+    const dropCount =
+      particle === "none" ? 0 : isSnow ? 120 : bucket === "thunder" ? 210 : 165;
     const drops: Drop[] = Array.from({ length: dropCount }, () => {
       const depth = 0.45 + Math.random() * 0.85;
       return {
@@ -246,42 +244,55 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       };
     });
 
+    let offset1 = 0;
+    let offset2 = w * 0.35;
     let lightningAlpha = 0;
     let nextLightning = 180 + Math.floor(Math.random() * 240);
+
+    const drawTiled = (img: HTMLCanvasElement, ox: number, y: number, drawH: number) => {
+      const tileW = Math.max(w, 1280);
+      const x = -(((ox % tileW) + tileW) % tileW);
+      ctx.drawImage(img, x, y, tileW, drawH);
+      ctx.drawImage(img, x + tileW, y, tileW, drawH);
+    };
 
     const drawFrame = () => {
       ctx.clearRect(0, 0, w, h);
 
-      // Clear day sun radiance & soft concentric atmospheric halo
+      // Clear day sun radiance & soft halo
       if (isDay && bucket === "clear") {
-        const sunX = w * 0.8;
+        const sunX = w * 0.78;
         const sunY = h * 0.14;
-        const halo = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, Math.max(w, h) * 0.58);
+        const halo = ctx.createRadialGradient(
+          sunX,
+          sunY,
+          12,
+          sunX,
+          sunY,
+          Math.max(w, h) * 0.58
+        );
         halo.addColorStop(0, "rgba(255, 250, 224, 0.82)");
-        halo.addColorStop(0.08, "rgba(255, 232, 168, 0.48)");
+        halo.addColorStop(0.08, "rgba(255, 232, 168, 0.46)");
         halo.addColorStop(0.24, "rgba(255, 220, 150, 0.16)");
         halo.addColorStop(0.55, "rgba(170, 215, 255, 0.06)");
         halo.addColorStop(1, "rgba(170, 215, 255, 0)");
         ctx.fillStyle = halo;
         ctx.fillRect(0, 0, w, h);
-
-        // Soft upper-left atmospheric bloom for glossy Apple Weather depth
-        const ring = ctx.createRadialGradient(sunX, sunY, 60, sunX, sunY, 180);
-        ring.addColorStop(0, "rgba(255,255,255,0)");
-        ring.addColorStop(0.5, "rgba(255,248,210,0.09)");
-        ring.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.fillStyle = ring;
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 180, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // Cloudy / rain day subtle top sky break so clouds feel sunlit from above
+      // Subtle sunlit upper sky break for overcast / rain days
       if (isDay && (bucket === "cloudy" || bucket === "rain")) {
-        const breakGlow = ctx.createRadialGradient(w * 0.72, h * 0.04, 10, w * 0.72, h * 0.04, Math.max(w, h) * 0.52);
-        breakGlow.addColorStop(0, "rgba(235, 242, 250, 0.28)");
-        breakGlow.addColorStop(0.45, "rgba(210, 224, 240, 0.09)");
-        breakGlow.addColorStop(1, "rgba(210, 224, 240, 0)");
+        const breakGlow = ctx.createRadialGradient(
+          w * 0.68,
+          h * 0.02,
+          10,
+          w * 0.68,
+          h * 0.02,
+          Math.max(w, h) * 0.56
+        );
+        breakGlow.addColorStop(0, "rgba(235, 244, 252, 0.34)");
+        breakGlow.addColorStop(0.45, "rgba(206, 222, 238, 0.12)");
+        breakGlow.addColorStop(1, "rgba(206, 222, 238, 0)");
         ctx.fillStyle = breakGlow;
         ctx.fillRect(0, 0, w, h);
       }
@@ -289,8 +300,20 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       // Night stars & soft moonlight bloom
       if (!isDay) {
         if (bucket === "clear" || bucket === "cloudy") {
-          const moonGlow = ctx.createRadialGradient(w * 0.78, h * 0.14, 10, w * 0.78, h * 0.14, Math.max(w, h) * 0.42);
-          moonGlow.addColorStop(0, bucket === "clear" ? "rgba(214, 228, 255, 0.24)" : "rgba(180, 200, 235, 0.12)");
+          const moonGlow = ctx.createRadialGradient(
+            w * 0.78,
+            h * 0.14,
+            10,
+            w * 0.78,
+            h * 0.14,
+            Math.max(w, h) * 0.42
+          );
+          moonGlow.addColorStop(
+            0,
+            bucket === "clear"
+              ? "rgba(214, 228, 255, 0.24)"
+              : "rgba(180, 200, 235, 0.14)"
+          );
           moonGlow.addColorStop(0.5, "rgba(120, 150, 220, 0.06)");
           moonGlow.addColorStop(1, "rgba(120, 150, 220, 0)");
           ctx.fillStyle = moonGlow;
@@ -307,31 +330,31 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
         }
       }
 
-      // Volumetric layered cloud banks
-      if (cloudSprites.length > 0) {
-        for (const c of clouds) {
-          const sprite = cloudSprites[c.variant];
-          if (!sprite) continue;
-          ctx.globalAlpha = c.alpha;
-          ctx.drawImage(sprite, c.x, c.y, c.w, c.h);
-          if (!reducedMotion) {
-            c.x += c.speed;
-            if (c.x > w + 60) {
-              c.x = -c.w - 40;
-            }
-          }
-        }
-        ctx.globalAlpha = 1;
+      // Seamless parallax fBm cloud layers
+      if (layer1) {
+        drawTiled(layer1, offset1, 0, h);
+        if (!reducedMotion) offset1 += bucket === "thunder" ? 0.34 : 0.14;
+      }
+      if (layer2) {
+        drawTiled(layer2, offset2, 0, h * 0.92);
+        if (!reducedMotion) offset2 += bucket === "thunder" ? 0.52 : 0.24;
       }
 
-      // Lightning sheet flash for thunderstorms
+      // Subtle lightning sheet flash for thunderstorms
       if (bucket === "thunder" && !reducedMotion) {
         if (frame >= nextLightning) {
-          lightningAlpha = 0.26 + Math.random() * 0.16;
+          lightningAlpha = 0.24 + Math.random() * 0.16;
           nextLightning = frame + 200 + Math.floor(Math.random() * 320);
         }
         if (lightningAlpha > 0.01) {
-          const flash = ctx.createRadialGradient(w * (0.25 + (frame % 3) * 0.22), h * 0.12, 10, w * 0.5, h * 0.22, Math.max(w, h) * 0.72);
+          const flash = ctx.createRadialGradient(
+            w * (0.25 + (frame % 3) * 0.22),
+            h * 0.12,
+            10,
+            w * 0.5,
+            h * 0.22,
+            Math.max(w, h) * 0.72
+          );
           flash.addColorStop(0, `rgba(235, 245, 255, ${lightningAlpha.toFixed(3)})`);
           flash.addColorStop(1, "rgba(180, 205, 255, 0)");
           ctx.fillStyle = flash;
@@ -356,7 +379,7 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
               d.x += d.drift + Math.sin(frame * 0.02 + d.phase) * 0.35;
             }
           } else {
-            ctx.strokeStyle = `rgba(198, 224, 255, ${(0.28 * d.depth).toFixed(2)})`;
+            ctx.strokeStyle = `rgba(202, 226, 255, ${(0.28 * d.depth).toFixed(2)})`;
             ctx.lineWidth = d.depth > 1 ? 1.4 : 0.9;
             ctx.beginPath();
             ctx.moveTo(d.x, d.y);
@@ -377,12 +400,15 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
         }
       }
 
-      // Subtle lower horizon haze so cards sit comfortably against the sky
-      const horizon = ctx.createLinearGradient(0, h * 0.65, 0, h);
+      // Gentle lower horizon depth gradient so glass cards pop cleanly
+      const horizon = ctx.createLinearGradient(0, h * 0.62, 0, h);
       horizon.addColorStop(0, "rgba(255,255,255,0)");
-      horizon.addColorStop(1, isDay ? "rgba(18, 28, 42, 0.22)" : "rgba(4, 8, 18, 0.28)");
+      horizon.addColorStop(
+        1,
+        isDay ? "rgba(18, 28, 42, 0.24)" : "rgba(4, 8, 18, 0.3)"
+      );
       ctx.fillStyle = horizon;
-      ctx.fillRect(0, h * 0.65, w, h * 0.35);
+      ctx.fillRect(0, h * 0.62, w, h * 0.38);
 
       frame++;
     };
@@ -393,7 +419,7 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       rafRef.current = requestAnimationFrame(render);
     };
 
-    // Always draw at least one atmospheric frame even with reducedMotion
+    // Always draw one rich static frame even with reducedMotion
     drawFrame();
 
     const onVisibility = () => {

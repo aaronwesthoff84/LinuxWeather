@@ -13,7 +13,7 @@ export function DailyForecast({ weather, surface }: Props) {
   const days = weather.daily.slice(0, 10);
   if (days.length === 0) {
     return (
-      <section className="card daily fade-in" style={{ background: surface }}>
+      <section className="card daily fade-in" style={{ backgroundColor: surface }}>
         <div className="card-caption">
           <Icon name="calendar" size={13} /> 10-Day Forecast
         </div>
@@ -26,7 +26,7 @@ export function DailyForecast({ weather, surface }: Props) {
   const span = Math.max(1, globalMax - globalMin);
 
   return (
-    <section className="card daily fade-in" style={{ background: surface }}>
+    <section className="card daily fade-in" style={{ backgroundColor: surface }}>
       <div className="card-caption">
         <Icon name="calendar" size={13} /> 10-Day Forecast
       </div>

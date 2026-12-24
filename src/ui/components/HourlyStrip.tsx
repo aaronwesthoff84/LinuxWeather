@@ -72,9 +72,33 @@ export function HourlyStrip({ weather, surface }: Props) {
 
   return (
     <>
-      <section className="card hourly fade-in" style={{ background: surface }}>
-        <div className="card-caption">
-          <Icon name="clock" size={13} /> Hourly Forecast
+      <section className="card hourly fade-in" style={{ backgroundColor: surface }}>
+        <div className="card-header-bar">
+          <div className="card-caption">
+            <Icon name="clock" size={13} /> Hourly Forecast
+          </div>
+          {hours.length > 0 && (!isAtStart || !isAtEnd) && (
+            <div className="hourly-nav">
+              <button
+                type="button"
+                className="hourly-nav-btn"
+                onClick={() => scroll("left")}
+                disabled={isAtStart}
+                aria-label="Scroll left"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="hourly-nav-btn"
+                onClick={() => scroll("right")}
+                disabled={isAtEnd}
+                aria-label="Scroll right"
+              >
+                ›
+              </button>
+            </div>
+          )}
         </div>
         {sparklinePoints && (
           <div className="hourly-sparkline" aria-hidden="true">
@@ -122,44 +146,24 @@ export function HourlyStrip({ weather, surface }: Props) {
               Forecast expired. Refresh to update.
             </div>
           ) : (
-            <>
-              {!isAtStart && (
-                <button
-                  className="scroll-arrow-btn left"
-                  onClick={() => scroll("left")}
-                  aria-label="Scroll left"
+            <div className="hourly-track" ref={trackRef}>
+              {hours.map((h, i) => (
+                <div
+                  className="hour-cell hour-cell--interactive"
+                  key={h.time}
+                  onClick={() => setSelectedHour(h)}
                 >
-                  ‹
-                </button>
-              )}
-              <div className="hourly-track" ref={trackRef}>
-                {hours.map((h, i) => (
-                  <div
-                    className="hour-cell hour-cell--interactive"
-                    key={h.time}
-                    onClick={() => setSelectedHour(h)}
-                  >
-                    <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
-                    <span className="h-glyph">
-                      <WeatherIcon code={h.weatherCode} isDay={h.isDay} size={26} />
-                    </span>
-                    <span className="h-temp">{degrees(h.temperature)}</span>
-                    {h.precipProbability >= 20 && (
-                      <span className="h-pop">{h.precipProbability}%</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {!isAtEnd && (
-                <button
-                  className="scroll-arrow-btn right"
-                  onClick={() => scroll("right")}
-                  aria-label="Scroll right"
-                >
-                  ›
-                </button>
-              )}
-            </>
+                  <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
+                  <span className="h-glyph">
+                    <WeatherIcon code={h.weatherCode} isDay={h.isDay} size={26} />
+                  </span>
+                  <span className="h-temp">{degrees(h.temperature)}</span>
+                  {h.precipProbability >= 20 && (
+                    <span className="h-pop">{h.precipProbability}%</span>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </section>
