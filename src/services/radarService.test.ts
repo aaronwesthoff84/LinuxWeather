@@ -28,7 +28,7 @@ describe("radarService", () => {
     expect(bundle.frames[0]?.tileUrlTemplate).toContain("/256/{z}/{x}/{y}/2/1_1.png");
   });
 
-  it("throws when satellite infrared frames are unavailable", async () => {
+  it("falls back to live NOAA/IEM GOES IR when RainViewer satellite frames are empty", async () => {
     vi.spyOn(rainViewerClient, "fetchRadarManifest").mockResolvedValue({
       version: "2.0",
       generated: 1000,
@@ -36,6 +36,11 @@ describe("radarService", () => {
       radar: { past: [], nowcast: [] },
     });
 
-    await expect(getSatelliteBundle()).rejects.toThrow(/unavailable/i);
+    const bundle = await getSatelliteBundle();
+    expect(bundle.frames).toHaveLength(1);
+    expect(bundle.defaultIndex).toBe(0);
+    expect(bundle.frames[0]?.forecast).toBe(false);
+    expect(bundle.frames[0]?.tileUrlTemplate).toContain("mesonet.agron.iastate.edu");
+    expect(bundle.frames[0]?.tileUrlTemplate).toContain("goes-ir-4km-900913");
   });
 });

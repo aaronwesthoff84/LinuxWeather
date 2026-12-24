@@ -52,11 +52,19 @@ export function HourlyStrip({ weather, surface }: Props) {
     const track = trackRef.current;
     if (!track) return;
     checkScroll();
+    const raf = requestAnimationFrame(checkScroll);
     track.addEventListener("scroll", checkScroll);
     window.addEventListener("resize", checkScroll);
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(checkScroll)
+        : null;
+    ro?.observe(track);
     return () => {
+      cancelAnimationFrame(raf);
       track.removeEventListener("scroll", checkScroll);
       window.removeEventListener("resize", checkScroll);
+      ro?.disconnect();
     };
   }, [firstHourKey, checkScroll]);
 
@@ -77,7 +85,7 @@ export function HourlyStrip({ weather, surface }: Props) {
           <div className="card-caption">
             <Icon name="clock" size={13} /> Hourly Forecast
           </div>
-          {hours.length > 0 && (!isAtStart || !isAtEnd) && (
+          {hours.length > 0 && (
             <div className="hourly-nav">
               <button
                 type="button"

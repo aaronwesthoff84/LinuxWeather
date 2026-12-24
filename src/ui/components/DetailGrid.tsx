@@ -40,11 +40,23 @@ function WindCompass({
   const ticks = Array.from({ length: 36 }, (_, i) => i * 10);
   const arrowAngle = (direction + 180) % 360;
   return (
-    <svg className="wind-compass" viewBox="0 0 112 112" aria-hidden="true">
+    <svg className="wind-compass" viewBox="0 0 136 136" aria-hidden="true">
+      <text x="68" y="14" textAnchor="middle" className="compass-label">
+        N
+      </text>
+      <text x="125" y="71" textAnchor="middle" className="compass-label">
+        E
+      </text>
+      <text x="68" y="129" textAnchor="middle" className="compass-label">
+        S
+      </text>
+      <text x="11" y="71" textAnchor="middle" className="compass-label">
+        W
+      </text>
       <circle
-        cx="56"
-        cy="56"
-        r="48"
+        cx="68"
+        cy="68"
+        r="44"
         fill="rgba(255,255,255,0.04)"
         stroke="rgba(255,255,255,0.18)"
         strokeWidth="1"
@@ -52,49 +64,37 @@ function WindCompass({
       {ticks.map((deg) => {
         const major = deg % 90 === 0;
         const rad = ((deg - 90) * Math.PI) / 180;
-        const r1 = major ? 42 : 44.5;
-        const r2 = 48;
+        const r1 = major ? 39 : 41;
+        const r2 = 44;
         return (
           <line
             key={deg}
-            x1={56 + Math.cos(rad) * r1}
-            y1={56 + Math.sin(rad) * r1}
-            x2={56 + Math.cos(rad) * r2}
-            y2={56 + Math.sin(rad) * r2}
+            x1={68 + Math.cos(rad) * r1}
+            y1={68 + Math.sin(rad) * r1}
+            x2={68 + Math.cos(rad) * r2}
+            y2={68 + Math.sin(rad) * r2}
             stroke={major ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.26)"}
             strokeWidth={major ? 1.6 : 1}
           />
         );
       })}
-      <text x="56" y="28" textAnchor="middle" className="compass-label">
-        N
-      </text>
-      <text x="89" y="59" textAnchor="middle" className="compass-label">
-        E
-      </text>
-      <text x="56" y="91" textAnchor="middle" className="compass-label">
-        S
-      </text>
-      <text x="23" y="59" textAnchor="middle" className="compass-label">
-        W
-      </text>
-      <g transform={`rotate(${arrowAngle} 56 56)`}>
+      <g transform={`rotate(${arrowAngle} 68 68)`}>
         <line
-          x1="56"
-          y1="88"
-          x2="56"
-          y2="24"
+          x1="68"
+          y1="100"
+          x2="68"
+          y2="39"
           stroke="rgba(255,255,255,0.9)"
           strokeWidth="2"
         />
-        <polygon points="56,16 51.5,26 60.5,26" fill="#fff" />
-        <circle cx="56" cy="88" r="3.5" fill="none" stroke="#fff" strokeWidth="1.8" />
+        <polygon points="68,31 63.5,41 72.5,41" fill="#fff" />
+        <circle cx="68" cy="100" r="3.5" fill="none" stroke="#fff" strokeWidth="1.8" />
       </g>
-      <circle cx="56" cy="56" r="18" fill="rgba(20, 30, 44, 0.78)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8" />
-      <text x="56" y="54" textAnchor="middle" className="compass-speed">
+      <circle cx="68" cy="68" r="18" fill="rgba(20, 30, 44, 0.78)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8" />
+      <text x="68" y="66" textAnchor="middle" className="compass-speed">
         {Math.round(speed)}
       </text>
-      <text x="56" y="65" textAnchor="middle" className="compass-unit">
+      <text x="68" y="77" textAnchor="middle" className="compass-unit">
         {unit}
       </text>
     </svg>

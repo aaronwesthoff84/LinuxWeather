@@ -1747,8 +1747,8 @@ body.reduced-motion *::after {
 }
 
 .wind-compass {
-  width: 112px;
-  height: 112px;
+  width: 124px;
+  height: 124px;
   display: block;
 }
 
@@ -1896,12 +1896,6 @@ body.reduced-motion *::after {
 .hourly-nav-btn:disabled {
   opacity: 0.3;
   cursor: default;
-}
-
-@media (max-width: 899px) {
-  .hourly-nav {
-    display: none;
-  }
 }
 
 .h-glyph,

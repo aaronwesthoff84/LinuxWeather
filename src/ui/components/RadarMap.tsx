@@ -34,6 +34,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState(7);
+  const [isPlaying, setIsPlaying] = useState(true);
 
   // 1. Build / refresh the Leaflet map whenever the selected city changes.
   useEffect(() => {
@@ -151,9 +152,9 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     });
   }, [index, frames]);
 
-  // 5. Playback loop — respects the paused prop.
+  // 5. Playback loop — respects paused prop and local Play/Pause toggle.
   useEffect(() => {
-    if (paused || frames.length <= 1) return;
+    if (paused || !isPlaying || frames.length <= 1) return;
     tickRef.current = window.setInterval(() => {
       setIndex((i) => (i + 1) % frames.length);
     }, FRAME_INTERVAL_MS);
@@ -163,7 +164,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
         tickRef.current = null;
       }
     };
-  }, [paused, frames.length]);
+  }, [paused, isPlaying, frames.length]);
 
   // Handle Fullscreen resize
   const toggleFullscreen = () => {
@@ -176,13 +177,16 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const currentFrame = frames[index];
   const label = useMemo(() => {
     if (!currentFrame) return "—";
+    if (radarLayer === "satellite" && frames.length === 1) {
+      return "Live GOES IR";
+    }
     const d = new Date(currentFrame.timestamp);
     const time = d.toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
     });
     return currentFrame.forecast ? `${time} (forecast)` : time;
-  }, [currentFrame]);
+  }, [currentFrame, radarLayer, frames.length]);
 
   const content = (
     <>
@@ -226,19 +230,24 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       </div>
       <div className="radar-controls">
         <button
+          type="button"
           className="radar-btn"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          onClick={() => setIsPlaying((p) => !p)}
           disabled={frames.length <= 1}
-          aria-label="Previous frame"
+          aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
+          title={isPlaying ? "Pause" : "Play"}
         >
-          ‹
+          {isPlaying ? "❚❚" : "▶"}
         </button>
         <input
           type="range"
           min={0}
           max={Math.max(0, frames.length - 1)}
           value={index}
-          onChange={(e) => setIndex(Number(e.target.value))}
+          onChange={(e) => {
+            setIsPlaying(false);
+            setIndex(Number(e.target.value));
+          }}
           className="radar-scrub"
           disabled={frames.length <= 1}
         />

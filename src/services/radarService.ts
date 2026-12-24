@@ -69,7 +69,11 @@ export async function getRadarBundle(
   return { frames, defaultIndex };
 }
 
-/** Fetch + normalize the latest RainViewer satellite (infrared) bundle. */
+const IEM_GOES_IR_URL =
+  "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/goes-ir-4km-900913/{z}/{x}/{y}.png";
+
+/** Fetch + normalize the latest satellite infrared bundle.
+ *  Falls back to live NOAA/IEM GOES IR tiles when RainViewer omits satellite frames. */
 export async function getSatelliteBundle(
   options: RadarOptions = {}
 ): Promise<RadarBundle> {
@@ -77,7 +81,16 @@ export async function getSatelliteBundle(
   const manifest = await fetchRadarManifest();
 
   if (!manifest.satellite?.infrared || manifest.satellite.infrared.length === 0) {
-    throw new Error("Satellite data unavailable for this region");
+    return {
+      frames: [
+        {
+          timestamp: Date.now(),
+          forecast: false,
+          tileUrlTemplate: IEM_GOES_IR_URL,
+        },
+      ],
+      defaultIndex: 0,
+    };
   }
 
   const build = (path: string): string =>
