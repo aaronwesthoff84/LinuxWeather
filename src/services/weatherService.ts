@@ -39,18 +39,21 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
       isDay: raw.hourly.is_day[i] === 1,
       precipProbability: raw.hourly.precipitation_probability[i] ?? 0,
       apparentTemperature: raw.hourly.apparent_temperature[i] ?? temp,
-      humidity: raw.hourly.relative_humidity_2m[i] ?? 0,
+      humidity: raw.hourly.relative_humidity_2m[i] ?? null,
       windSpeed: raw.hourly.wind_speed_10m[i] ?? 0,
       windDirection: raw.hourly.wind_direction_10m[i] ?? 0,
       windGusts: raw.hourly.wind_gusts_10m?.[i],
       visibility: raw.hourly.visibility?.[i],
       cloudCover: raw.hourly.cloud_cover?.[i],
       dewPoint: raw.hourly.dew_point_2m?.[i],
+      uvIndex: raw.hourly.uv_index?.[i] ?? undefined,
+      pressure: raw.hourly.surface_pressure?.[i] ?? undefined,
+      precipitation: raw.hourly.precipitation?.[i] ?? undefined,
       snowfall: raw.hourly.snowfall?.[i],
     };
   });
 
-  const daily = raw.daily.time.map((date, i) => ({
+  const allDays = raw.daily.time.map((date, i) => ({
     date: toIsoUtc(date, offset),
     weatherCode: raw.daily.weather_code[i] ?? c.weather_code,
     tempMax: raw.daily.temperature_2m_max[i] ?? c.temperature_2m,
@@ -59,11 +62,17 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
     sunset: toIsoUtc(raw.daily.sunset[i] ?? date, offset),
     uvIndexMax: raw.daily.uv_index_max[i] ?? 0,
     uvIndexClearSkyMax: raw.daily.uv_index_clear_sky_max?.[i],
+    precipitationTotal: raw.daily.precipitation_sum?.[i] ?? undefined,
     precipProbabilityMax: raw.daily.precipitation_probability_max[i] ?? 0,
     windMax: raw.daily.wind_speed_10m_max[i] ?? 0,
     windGustsMax: raw.daily.wind_gusts_10m_max?.[i],
   }));
 
+  // Keep yesterday available for comparisons without shifting the 10-day forecast.
+  const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: raw.timezone });
+  const currentDate = localDate.format(new Date(toIsoUtc(c.time, offset)));
+  const start = Math.max(0, allDays.findIndex((d) => localDate.format(new Date(d.date)) === currentDate));
+  const daily = allDays.slice(start);
   const nowMs = Date.now();
   const currentHourIdx = hourly.findIndex(
     (h) => new Date(h.time).getTime() >= nowMs - 3600_000
@@ -96,6 +105,7 @@ function normalize(raw: RawForecastResponse): NormalizedWeather {
     },
     hourly,
     minutely15,
+    yesterday: allDays[start - 1],
     daily,
     todayHigh: daily[0]?.tempMax ?? c.temperature_2m,
     todayLow: daily[0]?.tempMin ?? c.temperature_2m,
@@ -133,4 +143,15 @@ export async function getWeather(
 ): Promise<NormalizedWeather> {
   const raw = await fetchForecast(latitude, longitude, signal);
   return normalize(raw);
+}
+
+/** Match city-local calendar dates, including 23- and 25-hour days. */
+export function forecastDayHours(
+  weather: Pick<NormalizedWeather, "hourly" | "timezone">,
+  selectedDate?: string
+) {
+  if (!selectedDate) return [];
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: weather.timezone });
+  const key = date.format(new Date(selectedDate));
+  return weather.hourly.filter((h) => date.format(new Date(h.time)) === key);
 }

@@ -71,8 +71,8 @@ export const STRINGS = {
   settingsReset: "Reset",
   settingsSavedCities: "Saved Cities ({count})",
   settingsNoCities: "No cities yet.",
-  settingsShowRadar: "Show Radar Map",
-  settingsShowRadarHint: "Live precipitation overlay on the forecast page.",
+  settingsShowRadar: "Show Weather Map",
+  settingsShowRadarHint: "Radar, temperature, air quality, wind and satellite layers.",
   settingsShowAlerts: "Show Weather Alerts",
   settingsShowAlertsHint:
     "Surfaces active weather warnings from NOAA/NWS above the forecast.",

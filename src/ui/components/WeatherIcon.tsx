@@ -36,7 +36,9 @@ export function WeatherIcon({ code, isDay, size = 24, className }: Props) {
             <stop offset="100%" stopColor="#f59e0b" />
           </radialGradient>
         </defs>
-        <circle cx="16" cy="16" r="10.5" fill="#ffd23f" opacity="0.22" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <path key={i} d="M16 3v3" transform={`rotate(${45 * i} 16 16)`} stroke="#ffce25" strokeWidth="2.3" strokeLinecap="round" />
+        ))}
         <circle cx="16" cy="16" r="7.5" fill={`url(#sg-${id})`} />
       </svg>
     );
@@ -48,11 +50,11 @@ export function WeatherIcon({ code, isDay, size = 24, className }: Props) {
         <defs>
           <linearGradient id={`mg-${id}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f5f8ff" />
-            <stop offset="100%" stopColor="#a7b8d8" />
+            <stop offset="100%" stopColor="#e6ecff" />
           </linearGradient>
         </defs>
         <path
-          d="M21.8 18.8A8.5 8.5 0 0 1 13.2 7.2a8.6 8.6 0 1 0 8.6 11.6z"
+          transform="translate(-3 -4) scale(1.25)" d="M21.8 18.8A8.5 8.5 0 0 1 13.2 7.2a8.6 8.6 0 1 0 8.6 11.6z"
           fill={`url(#mg-${id})`}
         />
         <circle cx="22.5" cy="9.5" r="1.1" fill="#e6eeff" opacity="0.9" />
@@ -106,7 +108,7 @@ export function WeatherIcon({ code, isDay, size = 24, className }: Props) {
           </radialGradient>
           <linearGradient id={`mg-${id}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f5f8ff" />
-            <stop offset="100%" stopColor="#a7b8d8" />
+            <stop offset="100%" stopColor="#e6ecff" />
           </linearGradient>
         </defs>
         {isPartly && isDay && <circle cx="20.5" cy="11" r="5.6" fill={`url(#sg-${id})`} />}

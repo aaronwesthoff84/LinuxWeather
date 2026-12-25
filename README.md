@@ -11,7 +11,8 @@ An iOS-style desktop weather app built for Linux (primary target) with cross-pla
 - Horizontally scrolling 24-hour forecast with an inline SVG temperature sparkline, 2-hour precipitation nowcast chart, precipitation probability, and an hour detail sheet
 - 10-day forecast with temperature range bars scaled across the global low and high
 - Detail grid with UV index, Sunrise/Sunset (day length and golden hour), Moon Phase, Wind, Wind Gusts, Cloud Cover, Precipitation, Feels Like, Humidity (with dew point), Visibility, Pressure, and Air Quality (US AQI with severity bar)
-- Live precipitation and satellite infrared radar map (RainViewer + Leaflet) with playback controls and fullscreen mode
+- Fullscreen map with precipitation radar, satellite imagery, temperature, air quality and animated wind. Select Layers to change views. Scrub from 90 minutes ago to 60 minutes ahead in 10-minute steps. Select Now to return to the current time. When forecast tiles are missing, Projected radar estimates motion from two recent scans about 30 minutes apart and moves existing echoes forward. It cannot predict new storms, growth or decay. Rain model and Cloud model indicate hourly estimates interpolated where imagery is unavailable. Regional estimates use a 7 × 7 grid of Open-Meteo forecasts, with a separate reading for the city.
+- Interactive detail charts with hover, touch, arrow keys and Home/End. Open Averages for historical daily, hourly and monthly temperature comparisons.
 - NOAA/NWS active weather alerts banner (United States only)
 - System tray icon with live temperature readout and a standalone quick-glance popup window
 - City manager: search and add cities, add by coordinates, rename, pin favorites, reorder, remove with Undo toast, detect current location, and switch via city pills
@@ -181,8 +182,9 @@ Settings and saved cities are persisted to `localStorage` across restarts (with 
 | Setting | Default | Description |
 | --- | --- | --- |
 | Reduced motion (`reducedMotion`) | Off | Disables the animated background and weather particles |
-| Show radar (`showRadar`) | On | Toggles the precipitation radar card |
-| Radar layer (`radarLayer`) | `precipitation` | Switches between `precipitation` and `satellite` infrared tiles |
+| Show radar (`showRadar`) | On | Toggles the weather map card |
+| Radar layer (`radarLayer`) | `precipitation` | Selects `precipitation`, `temperature`, `airQuality`, `wind` or `satellite` |
+| Precipitation unit (`rainUnit`) | `in` | The existing precipitation picker updates all rain amounts and saves the choice |
 | Show weather alerts (`showAlerts`) | On | Shows active NOAA/NWS weather alerts (US only) above the forecast |
 | System tray icon (`showTray`) | On | Shows the weather icon and live temperature in the desktop tray |
 | Auto-refresh (`autoRefreshMinutes`) | `15` min | Background refresh interval: `0` (Off), `5`, `15`, `30`, or `60` min |

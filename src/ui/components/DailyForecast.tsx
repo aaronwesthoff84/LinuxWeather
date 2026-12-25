@@ -1,15 +1,19 @@
+import { forecastDayHours } from "../../services/weatherService";
+import { ForecastTrend } from "./ForecastTrend";
 import type { NormalizedWeather } from "../../data/types";
 import { degrees } from "../../services/unitService";
 import { weekdayLabel } from "../../utils/format";
 import { Icon } from "./Icon";
+import type { HourlyMode } from "./HourlyStrip";
 import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
   weather: NormalizedWeather;
   surface: string;
+  mode: HourlyMode;
 }
 
-export function DailyForecast({ weather, surface }: Props) {
+export function DailyForecast({ weather, surface, mode }: Props) {
   const days = weather.daily.slice(0, 10);
   if (days.length === 0) {
     return (
@@ -24,33 +28,53 @@ export function DailyForecast({ weather, surface }: Props) {
   const globalMin = Math.min(...days.map((d) => d.tempMin));
   const globalMax = Math.max(...days.map((d) => d.tempMax));
   const span = Math.max(1, globalMax - globalMin);
+  const hue = (degreesF: number) => Math.max(5, Math.min(225, 262 - degreesF * 2.35));
+  const position = Math.min(100, Math.max(0, ((weather.current.temperature - globalMin) / span) * 100));
 
   return (
     <section className="card daily fade-in" style={{ backgroundColor: surface }}>
-      <div className="card-caption">
-        <Icon name="calendar" size={13} /> 10-Day Forecast
-      </div>
+      <h2 className="sr-only">10-Day Forecast</h2>
       {days.map((d, i) => {
+        const hours = mode === "conditions" ? [] : forecastDayHours(weather, d.date);
+        const speeds = hours.map((h) => h.windSpeed);
+        const windRange = speeds.length
+          ? `${Math.round(Math.min(...speeds))} – ${Math.round(Math.max(...speeds))}`
+          : `Max ${Math.round(d.windMax)}`;
         const left = ((d.tempMin - globalMin) / span) * 100;
         const width = ((d.tempMax - d.tempMin) / span) * 100;
         return (
-          <div className="day-row" key={d.date}>
+          <div className="day-row" key={d.date} data-mode={mode}>
             <span className="d-name">{weekdayLabel(d.date, i, weather.timezone)}</span>
-            <span className="d-glyph">
+            {mode !== "wind" && <span className="d-glyph">
               <WeatherIcon
                 code={d.weatherCode}
                 isDay={i === 0 ? weather.current.isDay : true}
                 size={24}
               />
-            </span>
-            <span className="d-low">{degrees(d.tempMin)}</span>
-            <div className="range-track">
-              <div
-                className="range-fill"
-                style={{ left: `${left}%`, width: `${Math.max(width, 6)}%` }}
-              />
-            </div>
-            <span className="d-high">{degrees(d.tempMax)}</span>
+            </span>}
+            {mode === "conditions" ? (
+              <>
+                <span className="d-low">{degrees(d.tempMin)}</span>
+                <div className="range-track">
+                  <div className="range-fill" style={{
+                    left: `${Math.min(left, 97)}%`,
+                    width: `${Math.max(width, 3)}%`,
+                    background: `linear-gradient(90deg,hsl(${hue(d.tempMin)} 94% 65%),hsl(${hue(d.tempMax)} 82% 65%))`,
+                  }} />
+                  {i === 0 && <span className="sev-knob" style={{ left: `${position}%` }} />}
+                </div>
+                <span className="d-high">{degrees(d.tempMax)}</span>
+              </>
+            ) : (
+              <div className="day-metric">
+                <ForecastTrend hours={hours} metric={mode} />
+                <span>
+                  {mode === "wind"
+                    ? `${windRange} mph`
+                    : `${d.precipProbabilityMax}%`}
+                </span>
+              </div>
+            )}
           </div>
         );
       })}

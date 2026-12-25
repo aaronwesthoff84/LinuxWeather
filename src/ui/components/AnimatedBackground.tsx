@@ -272,10 +272,10 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
 
     const stars: Star[] =
       !isDay && (bucket === "clear" || bucket === "cloudy")
-        ? Array.from({ length: bucket === "clear" ? 130 : 28 }, (_, i) => ({
-            x: Math.random() * w,
-            y: Math.random() * h * 0.78,
-            r: i % 9 === 0 ? 1.8 : i % 3 === 0 ? 1.2 : 0.8,
+        ? Array.from({ length: bucket === "clear" ? 360 : 48 }, (_, i) => ({
+            x: Math.random(),
+            y: Math.random(),
+            r: i % 9 === 0 ? 1.3 : i % 3 === 0 ? 0.85 : 0.55,
             phase: Math.random() * Math.PI * 2,
             speed: 0.015 + Math.random() * 0.025,
             baseAlpha: 0.32 + Math.random() * 0.55,
@@ -356,12 +356,12 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
       if (!isDay) {
         if (bucket === "clear" || bucket === "cloudy") {
           const moonGlow = ctx.createRadialGradient(
-            w * 0.78,
-            h * 0.14,
+            w * 0.18,
+            175,
             10,
-            w * 0.78,
-            h * 0.14,
-            Math.max(w, h) * 0.42
+            w * 0.18,
+            175,
+            140
           );
           moonGlow.addColorStop(
             0,
@@ -380,7 +380,7 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
             : 0.55 + 0.45 * Math.sin(frame * st.speed + st.phase);
           ctx.fillStyle = `rgba(235, 242, 255, ${(st.baseAlpha * twinkle).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
           ctx.fill();
         }
       }

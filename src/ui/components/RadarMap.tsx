@@ -1,3 +1,9 @@
+import { recentScans } from "../../services/radarMotion";
+import { useRadarProjection } from "./useRadarProjection";
+import { START, END, STEP, closestFrame, nextOffset } from "../../services/mapTimeline";
+import { useMapClock, useRegion } from "./useRegion";
+import { sampleAtTime, scales, SIDE } from "../../services/regionService";
+import { windDirToCompass } from "../../utils/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -6,35 +12,86 @@ import { getRadarBundle, getSatelliteBundle, type RadarFrame } from "../../servi
 import { useAppStore } from "../../store/useAppStore";
 import { Icon } from "./Icon";
 
+const layerNames = {
+  precipitation: "Precipitation",
+  temperature: "Temperature",
+  airQuality: "Air Quality",
+  wind: "Wind",
+  satellite: "Satellite",
+} as const;
+type Layer = keyof typeof layerNames;
+const legendLabels = {
+  temperature: [130, 95, 64, 36, 0, -40],
+  wind: [75, 50, 32, 18, 8, 0],
+  airQuality: [500, 300, 200, 150, 100, 50, 0],
+};
+
+function Legend({ layer }: { layer: Layer }) {
+  if (layer === "satellite") return null;
+  const regional = layer === "precipitation" ? null : layer;
+  const ticks = regional ? legendLabels[regional] : [3, 2, 1, 0];
+  const min = ticks[ticks.length - 1]!,
+    max = ticks[0]!;
+  const position = (v: number) => (100 * (v - min)) / (max - min);
+  const stops = !regional
+    ? "#388fff,#52db89,#ffd53e,#eb4f62,#edbcff"
+    : scales[regional].map(([n, hex]) => `${hex} ${position(n)}%`).join(",");
+  return (
+    <aside className="map-legend">
+      <strong>
+        {layer === "wind"
+          ? "Wind (mph)"
+          : layer === "airQuality"
+            ? "US AQI"
+            : layer === "temperature"
+              ? "Temp (°F)"
+              : "Precipitation"}
+      </strong>
+      <div>
+        <i style={{ background: `linear-gradient(to top,${stops})` }} />
+        {ticks.map((value, i) => (
+          <span key={value} style={{ bottom: `${position(value)}%` }}>
+            {regional ? value : ["Extreme", "Heavy", "Moderate", "Light"][i]}
+          </span>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 interface Props {
   city: City;
+  timezone: string;
+  temperature: number;
   surface: string;
   /** When true, the animation timer is stopped. */
   paused?: boolean;
 }
 
-const FRAME_INTERVAL_MS = 500;
+const FRAME_INTERVAL_MS = 900;
 const ACTIVE_OPACITY = 0.7;
 
 const RAINVIEWER_MAX_NATIVE_ZOOM = 7;
 
-export function RadarMap({ city, surface, paused = false }: Props) {
+export function RadarMap({ city, timezone, temperature, surface, paused = false }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<(L.TileLayer | null)[]>([]);
-  const tickRef = useRef<number | null>(null);
-
   const radarLayer = useAppStore((s) => s.settings.radarLayer);
   const updateSettings = useAppStore((s) => s.updateSettings);
 
+  const [menu, setMenu] = useState(false);
+  const now = useMapClock();
+  const [offset, setOffset] = useState(0);
+  const target = now + offset * 60000;
   const [frames, setFrames] = useState<RadarFrame[]>([]);
-  const [index, setIndex] = useState(0);
+  const singleSatellite = radarLayer === "satellite" && frames.length === 1;
+  const index = singleSatellite && offset !== 0 ? -1 : closestFrame(frames, now, offset);
+  const regional = radarLayer !== "precipitation" && radarLayer !== "satellite";
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState(7);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   // 1. Build / refresh the Leaflet map whenever the selected city changes.
   useEffect(() => {
@@ -43,6 +100,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     const map = L.map(containerRef.current, {
       center: [city.latitude, city.longitude],
       zoom: 7,
+      worldCopyJump: true,
       zoomControl: false,
       attributionControl: true,
       preferCanvas: true,
@@ -51,7 +109,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
 
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:
-        '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
+        'Open-Meteo · © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
       maxZoom: 11,
       minZoom: 4,
       className: "osm-base",
@@ -61,16 +119,6 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     setZoom(map.getZoom());
 
     L.control.zoom({ position: "topright" }).addTo(map);
-    L.circleMarker([city.latitude, city.longitude], {
-      radius: 6,
-      color: "#fff",
-      fillColor: "#ffd65a",
-      fillOpacity: 1,
-      weight: 2,
-    })
-      .addTo(map)
-      .bindTooltip(city.name, { permanent: false, direction: "top" });
-
     const ro =
       typeof ResizeObserver !== "undefined" && containerRef.current
         ? new ResizeObserver(() => {
@@ -87,34 +135,73 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     };
   }, [city.id, city.latitude, city.longitude, city.name]);
 
+  const scans = useMemo(() => recentScans(frames, now), [frames, now]);
+  const projection = useRadarProjection(
+    mapRef,
+    radarLayer === "precipitation" && offset > 0 && index < 0 ? scans : undefined,
+    target,
+    city.id
+  );
+  const model =
+    !projection.active && !regional && index < 0 && (!loading || frames.length > 0 || offset > 0);
+  const fieldLayer = regional || model ? radarLayer : null;
+  const region = useRegion(mapRef, fieldLayer, target, city);
+  const point =
+    region.field && fieldLayer
+      ? sampleAtTime(region.field.data, radarLayer, target)[SIDE * SIDE]
+      : null;
+  const reading =
+    model && point
+      ? radarLayer === "satellite"
+        ? Math.round(point.value) + "%<small>cloud</small>"
+        : (point.value / 25.4).toFixed(2) + "<small>in/h</small>"
+      : !regional && offset !== 0
+        ? ""
+        : !regional
+          ? `${Math.round(temperature)}°`
+          : !point
+            ? "—"
+            : radarLayer === "airQuality"
+              ? `${Math.round(point.value)}<small>AQI</small>`
+              : radarLayer === "wind"
+                ? `<small>${windDirToCompass((Math.atan2(-point.u, point.v) * 180) / Math.PI + 360)}</small>${Math.round(point.value)}<small>mph</small>`
+                : `${Math.round(point.value)}°`;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const marker = L.marker([city.latitude, city.longitude], {
+      icon: L.divIcon({
+        className: "map-reading",
+        iconSize: reading ? [50, 50] : [14, 14],
+        html: reading,
+      }),
+    })
+      .addTo(map)
+      .bindTooltip(Object.assign(document.createElement("span"), { textContent: city.name }), {
+        permanent: false,
+        direction: "top",
+      });
+
+    return () => {
+      marker.remove();
+    };
+  }, [city.id, city.latitude, city.longitude, city.name, reading]);
+
   // 2. Fetch radar/satellite frames once on mount (and again every 10 minutes or when layer type changes).
   useEffect(() => {
+    if (regional) return;
     let active = true;
     const load = async () => {
       try {
         setLoading(true);
-        setFallbackWarning(null);
-        let bundle;
-        if (radarLayer === "satellite") {
-          try {
-            bundle = await getSatelliteBundle({ size: 256 });
-          } catch (_satErr) {
-            if (active) {
-              setFallbackWarning("Satellite data unavailable for this region. Falling back to precipitation.");
-              bundle = await getRadarBundle({ size: 256, color: 2 });
-            } else {
-              return;
-            }
-          }
-        } else {
-          bundle = await getRadarBundle({ size: 256, color: 2 });
-        }
-        if (!active) return;
-        setFrames(bundle.frames);
-        setIndex(bundle.defaultIndex);
-        setError(null);
-      } catch (e) {
-        if (active) setError((e as Error).message);
+        const bundle =
+          radarLayer === "satellite"
+            ? await getSatelliteBundle({ size: 256 })
+            : await getRadarBundle({ size: 256, color: 2 });
+        if (active) setFrames(bundle.frames);
+      } catch {
+        // Use the model if the imagery service is unavailable.
+        if (active) setFrames([]);
       } finally {
         if (active) setLoading(false);
       }
@@ -126,7 +213,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       active = false;
       window.clearInterval(refresh);
     };
-  }, [radarLayer, city.id]);
+  }, [radarLayer, regional, city.id]);
 
   // 3. Whenever frames change, clear old tile layers and prepare lazy slots.
   useEffect(() => {
@@ -137,12 +224,12 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       if (layer) map.removeLayer(layer);
     }
     layersRef.current = frames.map(() => null);
-  }, [frames]);
+  }, [frames, regional, radarLayer]);
 
   // 4. Lazily mount the active frame (and 1 frame ahead) to avoid RainViewer 429 cutoffs.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || frames.length === 0) return;
+    if (regional || !map || frames.length === 0) return;
 
     const ensureLayer = (frameIdx: number) => {
       const f = frames[frameIdx];
@@ -161,29 +248,33 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       layersRef.current[frameIdx] = layer;
     };
 
-    ensureLayer(index);
-    if (frames.length > 1) {
-      ensureLayer((index + 1) % frames.length);
+    if (index >= 0) ensureLayer(index);
+    if (index >= 0 && index + 1 < frames.length) {
+      ensureLayer(index + 1);
     }
 
     layersRef.current.forEach((layer, i) => {
       if (layer) layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
     });
-  }, [index, frames]);
+  }, [index, frames, regional, radarLayer]);
 
-  // 5. Playback loop — respects paused prop and local Play/Pause toggle.
   useEffect(() => {
-    if (paused || !isPlaying || frames.length <= 1) return;
-    tickRef.current = window.setInterval(() => {
-      setIndex((i) => (i + 1) % frames.length);
-    }, FRAME_INTERVAL_MS);
-    return () => {
-      if (tickRef.current !== null) {
-        window.clearInterval(tickRef.current);
-        tickRef.current = null;
+    if (paused || projection.loading || !isPlaying || (fieldLayer && region.loading)) return;
+    const timer = window.setInterval(() => setOffset(nextOffset), FRAME_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [paused, projection.loading, isPlaying, fieldLayer, region.loading]);
+
+  useEffect(() => {
+    if (!isFullscreen && !menu) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (menu) setMenu(false);
+        else setIsFullscreen(false);
       }
     };
-  }, [paused, isPlaying, frames.length]);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [isFullscreen, menu]);
 
   // Handle Fullscreen resize
   const toggleFullscreen = () => {
@@ -193,96 +284,179 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     }, 50);
   };
 
-  const currentFrame = frames[index];
-  const label = useMemo(() => {
-    if (!currentFrame) return "—";
-    if (radarLayer === "satellite" && frames.length === 1) {
-      return "Live GOES IR";
-    }
-    const d = new Date(currentFrame.timestamp);
-    const time = d.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-    return currentFrame.forecast ? `${time} (forecast)` : time;
-  }, [currentFrame, radarLayer, frames.length]);
-
+  const clock = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        timeZone: timezone,
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    [timezone]
+  );
+  const frame = frames[index];
+  const label = clock.format(target);
+  const source = projection.active
+    ? "Projected radar"
+    : model
+      ? radarLayer === "satellite"
+        ? "Cloud model"
+        : "Rain model"
+      : frame?.forecast
+        ? "Nowcast"
+        : frame
+          ? singleSatellite
+            ? "Live GOES IR"
+            : radarLayer === "satellite"
+              ? "Satellite"
+              : "Radar"
+          : offset > 0
+            ? "Forecast"
+            : offset < 0
+              ? "Past"
+              : "Now";
+  const seek = (minutes: number) => {
+    setIsPlaying(false);
+    setOffset(minutes);
+  };
   const content = (
     <>
       <div className="card-header-bar">
         <div className="card-caption">
-          <Icon name="radar" size={13} />{" "}
-          {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}
+          <Icon name="radar" size={13} /> {layerNames[radarLayer]}
         </div>
-        <div className="radar-toggles">
+        <div
+          className="radar-toggles"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
+          }}
+        >
           <button
-            className={`radar-toggle-btn ${radarLayer === "precipitation" ? "active" : ""}`}
-            onClick={() => updateSettings({ radarLayer: "precipitation" })}
+            className="radar-toggle-btn layers-button"
+            aria-expanded={menu}
+            aria-label="Map layers"
+            onClick={() => setMenu(!menu)}
           >
-            Radar
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+            </svg>
+            {isFullscreen ? layerNames[radarLayer] : "Layers"}
           </button>
-          <button
-            className={`radar-toggle-btn ${radarLayer === "satellite" ? "active" : ""}`}
-            onClick={() => updateSettings({ radarLayer: "satellite" })}
-          >
-            Satellite
-          </button>
-          <button className="radar-toggle-btn" onClick={toggleFullscreen}>
-            {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-          </button>
+          {menu && (
+            <div className="layer-menu">
+              {(Object.keys(layerNames) as Layer[]).map((layer) => (
+                <button
+                  key={layer}
+                  aria-pressed={layer === radarLayer}
+                  onClick={() => {
+                    if (layer !== radarLayer) {
+                      setFrames([]);
+                      seek(0);
+                      updateSettings({ radarLayer: layer });
+                    }
+                    setMenu(false);
+                  }}
+                >
+                  <span>{layer === radarLayer ? "✓" : ""}</span>
+                  <Icon
+                    name={
+                      layer === "temperature"
+                        ? "thermometer"
+                        : layer === "wind"
+                          ? "wind"
+                          : layer === "airQuality"
+                            ? "leaf"
+                            : layer === "precipitation"
+                              ? "droplet"
+                              : "radar"
+                    }
+                    size={17}
+                  />
+                  {layerNames[layer]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+        <button
+          className="radar-toggle-btn expand"
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          onClick={toggleFullscreen}
+        >
+          {isFullscreen ? "×" : "Fullscreen"}
+        </button>
       </div>
-      {fallbackWarning && (
-        <div className="radar-notice radar-notice--warn">
-          ⚠️ {fallbackWarning}
-        </div>
-      )}
-      {zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
+      {frame && zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
         <div className="radar-notice">
-          Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier); overlay is scaled.
+          Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier);
+          overlay is scaled.
         </div>
       )}
       <div className="radar-map-wrap">
         <div ref={containerRef} className="radar-map" />
-        {loading && frames.length === 0 && <div className="radar-loading">Loading map…</div>}
-        {error && <div className="radar-error">{error}</div>}
+        {(isFullscreen || regional) && <Legend layer={radarLayer} />}
+        {(projection.loading || (fieldLayer ? region.loading : loading && frames.length === 0)) && (
+          <div className="radar-loading">Loading map…</div>
+        )}
+        {fieldLayer && region.error && <div className="radar-error">{region.error}</div>}
       </div>
       <div className="radar-controls">
-        {frames.length > 1 && (
-          <>
-            <button
-              type="button"
-              className="radar-btn"
-              onClick={() => setIsPlaying((p) => !p)}
-              aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
-              title={isPlaying ? "Pause" : "Play"}
-            >
-              {isPlaying ? "❚❚" : "▶"}
+        <button
+          type="button"
+          className="radar-btn"
+          onClick={() => setIsPlaying(!isPlaying)}
+          aria-label={isPlaying ? "Pause map playback" : "Play map playback"}
+        >
+          {isPlaying ? "❚❚" : "▶"}
+        </button>
+        <div className="map-timeline">
+          <input
+            type="range"
+            min={START}
+            max={END}
+            step={STEP}
+            value={offset}
+            onChange={(e) => seek(Number(e.target.value))}
+            aria-label="Map time"
+            aria-valuetext={source + " " + label}
+            className="radar-scrub"
+          />
+          <div className="map-ticks">
+            <span title={clock.format(now + START * 60000)}>−1h 30m</span>
+            <button type="button" onClick={() => seek(0)} title={clock.format(now)}>
+              Now
             </button>
-            <input
-              type="range"
-              min={0}
-              max={frames.length - 1}
-              value={index}
-              onChange={(e) => {
-                setIsPlaying(false);
-                setIndex(Number(e.target.value));
-              }}
-              className="radar-scrub"
-            />
-          </>
-        )}
-        <span className="radar-time">{label}</span>
+            <span title={clock.format(now + END * 60000)}>+1h</span>
+          </div>
+        </div>
+        <span
+          className="radar-time"
+          title={
+            projection.active && scans
+              ? "Motion estimated from radar through " +
+                clock.format(scans.latest.timestamp) +
+                " · Does not predict new storms or changes in intensity"
+              : frame
+                ? "Image time " + clock.format(frame.timestamp)
+                : undefined
+          }
+        >
+          <small>{source}</small>
+          {label}
+        </span>
       </div>
     </>
   );
 
   if (isFullscreen) {
-    return (
-      <section className="radar-fullscreen-overlay">
-        {content}
-      </section>
-    );
+    return <section className="radar-fullscreen-overlay">{content}</section>;
   }
 
   return (

@@ -40,14 +40,17 @@ export interface RawForecastResponse {
     weather_code: number[];
     is_day: (0 | 1)[];
     precipitation_probability: number[];
+    precipitation?: number[];
     apparent_temperature: number[];
-    relative_humidity_2m: number[];
+    relative_humidity_2m: (number | null)[];
     wind_speed_10m: number[];
     wind_direction_10m: number[];
     wind_gusts_10m?: number[];
     visibility?: number[];
     cloud_cover?: number[];
     dew_point_2m?: number[];
+    uv_index?: number[];
+    surface_pressure?: number[];
     snowfall?: number[];
   };
   minutely_15?: {
@@ -65,6 +68,7 @@ export interface RawForecastResponse {
     uv_index_max: number[];
     uv_index_clear_sky_max?: number[];
     precipitation_probability_max: number[];
+    precipitation_sum?: number[];
     wind_speed_10m_max: number[];
     wind_gusts_10m_max?: number[];
   };
@@ -112,13 +116,16 @@ export interface HourlyPoint {
   isDay: boolean;
   precipProbability: number;
   apparentTemperature: number;
-  humidity: number;
+  humidity: number | null;
   windSpeed: number;
   windDirection: number;
   windGusts?: number;
   visibility?: number; // metres
   cloudCover?: number; // %
   dewPoint?: number;
+  uvIndex?: number;
+  pressure?: number;
+  precipitation?: number; // mm in the preceding hour
   snowfall?: number; // cm
 }
 
@@ -132,6 +139,7 @@ export interface DailyPoint {
   uvIndexMax: number;
   uvIndexClearSkyMax?: number;
   precipProbabilityMax: number;
+  precipitationTotal?: number; // mm
   windMax: number;
   windGustsMax?: number;
 }
@@ -148,6 +156,7 @@ export interface NormalizedWeather {
   current: CurrentConditions;
   hourly: HourlyPoint[];
   minutely15?: MinutelyPoint[];
+  yesterday?: DailyPoint;
   daily: DailyPoint[];
   todayHigh: number;
   todayLow: number;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   degrees,
+  formatPrecipitation,
   formatVisibility,
   visibilityNote,
   windUnit,
@@ -16,10 +17,17 @@ describe("unitService", () => {
     expect(degrees(72.4)).toBe("72°");
   });
 
-  it("formats visibility distances in miles or metres", () => {
+  it("formats visibility distances in miles or feet", () => {
     expect(formatVisibility(16093.44)).toBe("10 mi");
     expect(formatVisibility(8368)).toBe("5.2 mi");
-    expect(formatVisibility(500)).toBe("500 m");
+    expect(formatVisibility(500)).toBe("1640 ft");
+  });
+
+  it("converts provider millimeters only at display time", () => {
+    expect(formatPrecipitation(25.4)).toBe("1 in");
+    expect(formatPrecipitation(0.1)).toBe("<0.01 in");
+    expect(formatPrecipitation(0)).toBe("0 in");
+    expect(formatPrecipitation(25.4, "mm")).toBe("25.4 mm");
   });
 
   it("returns qualitative visibility notes", () => {

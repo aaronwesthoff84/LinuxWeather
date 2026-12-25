@@ -3,6 +3,7 @@
 import pkg from "../../package.json";
 
 export interface Settings {
+  rainUnit: "in" | "mm";
   /** Disable animated gradient + rain/snow particles + fade-ins. */
   reducedMotion: boolean;
   /** Show or hide the precipitation radar card. */
@@ -11,8 +12,8 @@ export interface Settings {
   autoRefreshMinutes: number;
   /** Try to detect the user's location on first launch. */
   autoDetectOnFirstLaunch: boolean;
-  /** Radar layer type: precipitation or satellite. */
-  radarLayer: "precipitation" | "satellite";
+  /** Last selected map overlay. */
+  radarLayer: "precipitation" | "satellite" | import("./regionService").RegionLayer;
   /** Show weather alerts banner. */
   showAlerts: boolean;
   /** Send native desktop notifications for new weather alerts. */
@@ -22,6 +23,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  rainUnit: "in",
   reducedMotion: false,
   showRadar: true,
   autoRefreshMinutes: 15,

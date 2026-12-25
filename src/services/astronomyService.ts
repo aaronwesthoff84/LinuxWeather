@@ -1,3 +1,4 @@
+import { getMoonIllumination } from "suncalc";
 // ── SERVICE LAYER: pure sun & moon calculations (#76) ──
 
 import { clockTime } from "../utils/format";
@@ -11,9 +12,6 @@ export interface MoonPhaseInfo {
   fraction: number;
 }
 
-const SYNODIC_MONTH_DAYS = 29.53058867;
-// Known new moon: 2000-01-06T18:14:00Z
-const KNOWN_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
 const MS_PER_DAY = 86_400_000;
 
 export function formatDayLength(sunriseIso: string, sunsetIso: string): string {
@@ -36,11 +34,9 @@ export function goldenHourText(
 }
 
 export function moonPhase(date: Date = new Date()): MoonPhaseInfo {
-  const daysSince = (date.getTime() - KNOWN_NEW_MOON_MS) / MS_PER_DAY;
-  const fraction =
-    ((daysSince % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS /
-    SYNODIC_MONTH_DAYS;
-  const illumination = Math.round(((1 - Math.cos(fraction * 2 * Math.PI)) / 2) * 100);
+  const info = getMoonIllumination(date);
+  const fraction = info.phase;
+  const illumination = Math.round(info.fraction * 100);
 
   let name: string;
   let emoji: string;
@@ -71,4 +67,34 @@ export function moonPhase(date: Date = new Date()): MoonPhaseInfo {
   }
 
   return { name, emoji, illumination, fraction };
+}
+
+// Convert local calendar components to a wall-clock timestamp, independent of the desktop zone.
+export function localClock(timezone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone, hourCycle: "h23", year: "numeric", month: "numeric",
+    day: "numeric", hour: "numeric", minute: "numeric",
+  });
+  return (date: Date) => {
+    const fields = Object.fromEntries(formatter.formatToParts(date).map((p) => [p.type, Number(p.value)]));
+    return Date.UTC(fields.year!, fields.month! - 1, fields.day!, fields.hour!, fields.minute!);
+  };
+}
+
+// Find each half-cycle crossing to within one minute, including the wrap at new moon.
+export function lunarEvents(start: number, end: number) {
+  const events: { name: string; time: number }[] = [];
+  const half = (ms:number) => getMoonIllumination(new Date(ms)).phase >= 0.5;
+  for (let t = start; t < end; t += MS_PER_DAY) {
+    let lo = t, hi = Math.min(t + MS_PER_DAY, end);
+    const before = half(lo);
+    if (half(hi) === before) continue;
+    while (hi - lo > 30000) {
+      const mid = (lo+hi)/2;
+      if (half(mid) === before) lo = mid;
+      else hi = mid;
+    }
+    events.push({name: before ? "New Moon" : "Full Moon",time: Math.round((lo+hi)/2)});
+  }
+  return events;
 }

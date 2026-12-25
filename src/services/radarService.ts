@@ -55,7 +55,7 @@ export async function getRadarBundle(
     forecast: false,
     tileUrlTemplate: build(f.path),
   }));
-  const nowcast = manifest.radar.nowcast.map((f) => ({
+  const nowcast = (manifest.radar.nowcast ?? []).map((f) => ({
     timestamp: f.time * 1000,
     forecast: true,
     tileUrlTemplate: build(f.path),

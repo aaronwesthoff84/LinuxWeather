@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 interface Props {
+  wide?: boolean;
   caption: string;
   icon: ReactNode;
   value?: ReactNode;
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function DetailCard({
+  wide,
   caption,
   icon,
   value,
@@ -28,6 +30,7 @@ export function DetailCard({
   return (
     <div
       className={`card detail-card ${interactive ? "detail-card--interactive" : ""}`}
+      data-wide={wide}
       style={{ backgroundColor: surface }}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}

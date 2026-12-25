@@ -1,3 +1,4 @@
+import { ForecastTrend } from "./ForecastTrend";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
 import { labelFor } from "../../data/weatherCodes";
@@ -7,44 +8,26 @@ import { hourLabel, windDirToCompass } from "../../utils/format";
 import { Icon } from "./Icon";
 import { WeatherIcon } from "./WeatherIcon";
 
-type HourlyMode = "conditions" | "precip" | "wind";
+export type HourlyMode = "conditions" | "precip" | "wind";
 
 interface Props {
   weather: NormalizedWeather;
   surface: string;
+  mode: HourlyMode;
+  onMode: (mode: HourlyMode) => void;
 }
 
-export function HourlyStrip({ weather, surface }: Props) {
+export function HourlyStrip({ weather, surface, mode, onMode }: Props) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const hours = useMemo(() => upcomingHours(weather, 24), [weather]);
   const nowcast = useMemo(() => upcomingNowcast(weather, 8), [weather]);
   const showNowcast = nowcast.some((p) => p.precipProbability > 0);
 
-  const [mode, setMode] = useState<HourlyMode>("conditions");
-
-  const sparklinePoints = useMemo(() => {
-    if (hours.length < 2) return null;
-    const vals = hours.map((h) =>
-      mode === "precip"
-        ? h.precipProbability
-        : mode === "wind"
-        ? h.windSpeed
-        : h.temperature
-    );
-    const min = mode === "precip" || mode === "wind" ? 0 : Math.min(...vals);
-    const max = mode === "precip" ? 100 : Math.max(...vals);
-    const span = Math.max(1, max - min);
-    const w = 100;
-    const h = 32;
-    return hours
-      .map((_pt, i) => {
-        const v = vals[i] ?? min;
-        const x = (i / (hours.length - 1)) * w;
-        const y = h - 4 - ((v - min) / span) * (h - 8);
-        return `${x.toFixed(2)},${y.toFixed(2)}`;
-      })
-      .join(" ");
-  }, [hours, mode]);
+  const metrics = {
+    conditions: ["Conditions", "Temperature (°F)"],
+    precip: ["Precipitation", "Chance (%)"],
+    wind: ["Wind", "Speed (mph) · Gusts"],
+  } as const;
 
   const [isAtStart, setIsAtStart] = useState(true);
   const [isAtEnd, setIsAtEnd] = useState(false);
@@ -105,38 +88,21 @@ export function HourlyStrip({ weather, surface }: Props) {
     <>
       <section className="card hourly fade-in" style={{ backgroundColor: surface }}>
         <div className="card-header-bar">
-          <div className="card-caption">
-            <Icon name="clock" size={13} /> Hourly Forecast
+          <div className="metric-heading">
+            {metrics[mode][0]}
+            <small>{metrics[mode][1]}</small>
           </div>
+          <ForecastTrend hours={hours} metric={mode} />
           <div className="hourly-header-actions">
-            <div className="hourly-mode-toggle" role="tablist" aria-label="Hourly metric">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "conditions"}
-                className={mode === "conditions" ? "active" : ""}
-                onClick={() => setMode("conditions")}
-              >
-                Conditions
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "precip"}
-                className={mode === "precip" ? "active" : ""}
-                onClick={() => setMode("precip")}
-              >
-                Precip
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "wind"}
-                className={mode === "wind" ? "active" : ""}
-                onClick={() => setMode("wind")}
-              >
-                Wind
-              </button>
+            <div className="hourly-mode-toggle" role="group" aria-label="Forecast metric">
+              {(["conditions", "precip", "wind"] as const).map((key) => (
+                <button key={key} type="button" aria-label={metrics[key][0]} title={metrics[key][0]}
+                  aria-pressed={mode === key} className={mode === key ? "active" : ""}
+                  onClick={() => onMode(key)}>
+                  {key === "conditions" ? <WeatherIcon code={2} isDay size={24} /> :
+                    <Icon name={key === "precip" ? "droplet" : "wind"} size={18} />}
+                </button>
+              ))}
             </div>
             {hours.length > 0 && (
               <div className="hourly-nav">
@@ -162,36 +128,6 @@ export function HourlyStrip({ weather, surface }: Props) {
             )}
           </div>
         </div>
-        {sparklinePoints && (
-          <div className="hourly-sparkline" aria-hidden="true">
-            <svg viewBox="0 0 100 32" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="tempCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop
-                    offset="0%"
-                    stopColor={mode === "precip" ? "#60a5fa" : mode === "wind" ? "#34d399" : "#7fc4ff"}
-                  />
-                  <stop
-                    offset="50%"
-                    stopColor={mode === "precip" ? "#38bdf8" : mode === "wind" ? "#38bdf8" : "#ffd75e"}
-                  />
-                  <stop
-                    offset="100%"
-                    stopColor={mode === "precip" ? "#818cf8" : mode === "wind" ? "#a7f3d0" : "#ff9f43"}
-                  />
-                </linearGradient>
-              </defs>
-              <polyline
-                fill="none"
-                stroke="url(#tempCurveGrad)"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={sparklinePoints}
-              />
-            </svg>
-          </div>
-        )}
         {showNowcast && (
           <div className="nowcast-wrap" aria-label="2-hour precipitation nowcast">
             <div className="nowcast-label">Next 2h Precipitation</div>
@@ -246,8 +182,8 @@ export function HourlyStrip({ weather, surface }: Props) {
                   )}
                   {mode === "precip" && (
                     <>
-                      <span className="h-glyph">
-                        <Icon name="droplet" size={18} />
+                      <span className="rain-column" aria-hidden="true">
+                        <span style={{ height: `${h.precipProbability}%` }} />
                       </span>
                       <span className="h-temp">{h.precipProbability}%</span>
                     </>
@@ -256,7 +192,9 @@ export function HourlyStrip({ weather, surface }: Props) {
                     <>
                       <span className="h-wind-dir">{windDirToCompass(h.windDirection)}</span>
                       <span className="h-temp">{Math.round(h.windSpeed)}</span>
-                      <span className="h-pop">{windUnit()}</span>
+                      <span className="h-pop">
+                        {typeof h.windGusts === "number" ? `↑ ${Math.round(h.windGusts)}` : windUnit()}
+                      </span>
                     </>
                   )}
                 </div>
@@ -327,7 +265,7 @@ export function HourlyStrip({ weather, surface }: Props) {
                   </div>
                   <div className="ios-table-row">
                     <span className="ios-table-label">Humidity</span>
-                    <span className="ios-table-val">{selectedHour.humidity}%</span>
+                    <span className="ios-table-val">{selectedHour.humidity == null ? "—" : `${selectedHour.humidity}%`}</span>
                   </div>
                   <div className="ios-table-row">
                     <span className="ios-table-label">Wind</span>

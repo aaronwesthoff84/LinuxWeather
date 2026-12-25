@@ -1,5 +1,7 @@
-import { useState } from "react";
-import type { NormalizedWeather } from "../../data/types";
+import { useAppStore } from "../../store/useAppStore";
+import { MoonDisc, SunHorizonArc } from "./SkyVisuals";
+import { lazy, Suspense, useState } from "react";
+import type { City, NormalizedWeather } from "../../data/types";
 import type { AirQuality } from "../../services/airQualityService";
 import {
   formatDayLength,
@@ -7,10 +9,10 @@ import {
   moonPhase,
 } from "../../services/astronomyService";
 import { DetailCard } from "./DetailCard";
-import { DetailModal, type DetailMetric } from "./DetailModal";
+import type { DetailMetric } from "./DetailModal";
 import { Icon } from "./Icon";
 import {
-  degrees,
+  degrees, formatPrecipitation,
   formatVisibility,
   visibilityNote,
   windUnit,
@@ -24,7 +26,12 @@ import {
 } from "../../utils/format";
 import { t } from "../strings";
 
+const DetailModal = lazy(async () => ({
+  default: (await import("./DetailModal")).DetailModal,
+}));
+
 interface Props {
+  city: City;
   weather: NormalizedWeather;
   airQuality?: AirQuality | null;
   surface: string;
@@ -103,107 +110,6 @@ function WindCompass({
   );
 }
 
-function SunHorizonArc({
-  sunrise,
-  sunset,
-  nowMs,
-}: {
-  sunrise: string;
-  sunset: string;
-  nowMs: number;
-}) {
-  const sr = new Date(sunrise).getTime();
-  const ss = new Date(sunset).getTime();
-  const span = Math.max(1, ss - sr);
-  const progress = Math.min(1, Math.max(0, (nowMs - sr) / span));
-  const isDay = nowMs >= sr && nowMs <= ss;
-  const x = 18 + progress * 104;
-  const y = 34 - Math.sin(progress * Math.PI) * 20;
-
-  return (
-    <svg className="sun-arc" viewBox="0 0 140 50" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <defs>
-        <radialGradient id="sunDotGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#fff" />
-          <stop offset="45%" stopColor="#ffe58a" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#ffd23f" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {/* Horizon line */}
-      <line
-        x1="0"
-        y1="34"
-        x2="140"
-        y2="34"
-        stroke="rgba(255,255,255,0.28)"
-        strokeWidth="1"
-      />
-      {/* Night curve below horizon */}
-      <path
-        d="M 2 43 Q 10 43 18 34 M 122 34 Q 130 43 138 43"
-        fill="none"
-        stroke="rgba(255,255,255,0.24)"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      {/* Day arc above horizon */}
-      <path
-        d="M 18 34 Q 70 -6 122 34"
-        fill="none"
-        stroke="rgba(255,255,255,0.52)"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      {isDay && (
-        <>
-          <circle cx={x} cy={y} r="9" fill="url(#sunDotGlow)" />
-          <circle cx={x} cy={y} r="3.4" fill="#fff" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-function MoonDisc({ fraction }: { fraction: number }) {
-  // Approximate visible sunlit crescent/gibbous phase cleanly in SVG
-  const f = ((fraction % 1) + 1) % 1;
-  const r = 34;
-  const cx = 42;
-  const cy = 42;
-  const phaseAngle = f * 2 * Math.PI;
-  const rx = Math.abs(Math.cos(phaseAngle)) * r;
-  const waxing = f <= 0.5;
-  const litMoreThanHalf = f > 0.25 && f < 0.75;
-
-  const d = `M ${cx} ${cy - r} A ${r} ${r} 0 0 ${waxing ? 1 : 0} ${cx} ${cy + r} A ${rx.toFixed(
-    2
-  )} ${r} 0 0 ${waxing ? (litMoreThanHalf ? 1 : 0) : litMoreThanHalf ? 0 : 1} ${cx} ${cy - r} Z`;
-
-  return (
-    <svg className="moon-disc" viewBox="0 0 84 84" aria-hidden="true">
-      <defs>
-        <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="55%" stopColor="rgba(220,232,255,0.2)" />
-          <stop offset="100%" stopColor="rgba(220,232,255,0)" />
-        </radialGradient>
-        <radialGradient id="moonSurface" cx="42%" cy="38%" r="62%">
-          <stop offset="0%" stopColor="#f5f7fc" />
-          <stop offset="68%" stopColor="#d2dae8" />
-          <stop offset="100%" stopColor="#a7b3c9" />
-        </radialGradient>
-      </defs>
-      <circle cx={cx} cy={cy} r="41" fill="url(#moonGlow)" />
-      <circle cx={cx} cy={cy} r={r} fill="rgba(20, 28, 42, 0.72)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-      {f > 0.02 && f < 0.98 && <path d={d} fill="url(#moonSurface)" />}
-      {/* Subtle lunar maria texture */}
-      <circle cx="34" cy="34" r="6" fill="rgba(120,134,158,0.14)" />
-      <circle cx="48" cy="40" r="8" fill="rgba(120,134,158,0.12)" />
-      <circle cx="38" cy="52" r="5" fill="rgba(120,134,158,0.12)" />
-      <circle cx="52" cy="50" r="4" fill="rgba(120,134,158,0.1)" />
-    </svg>
-  );
-}
-
 function PressureGauge({ hPa }: { hPa: number }) {
   const min = 980;
   const max = 1050;
@@ -247,10 +153,10 @@ function PressureGauge({ hPa }: { hPa: number }) {
         strokeLinecap="round"
       />
       <text x="60" y="51" textAnchor="middle" className="gauge-value">
-        {Math.round(hPa)}
+        {inHg}
       </text>
       <text x="60" y="63" textAnchor="middle" className="gauge-unit">
-        hPa · {inHg} in
+        inHg
       </text>
       <text x="26" y="84" textAnchor="middle" className="gauge-bound">
         Low
@@ -262,7 +168,8 @@ function PressureGauge({ hPa }: { hPa: number }) {
   );
 }
 
-export function DetailGrid({ weather, airQuality, surface }: Props) {
+export function DetailGrid({ city, weather, airQuality, surface }: Props) {
+  const rainUnit = useAppStore((s) => s.settings.rainUnit);
   const [selectedMetric, setSelectedMetric] = useState<DetailMetric | null>(null);
   const { current, daily } = weather;
   const today = daily[0];
@@ -285,12 +192,49 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       <section className="detail-grid fade-in">
         <DetailCard
           surface={surface}
-          icon={<Icon name="sun" size={13} />}
-          caption={t("detailUvIndex")}
-          value={Math.round(uv)}
-          sub={uvLabel(uv)}
-          severity={uv / 11}
-          onClick={() => setSelectedMetric("uv")}
+          icon={<Icon name="thermometer" size={13} />}
+          caption={t("detailFeelsLike")}
+          value={<>{degrees(current.feelsLike)}<small>Actual: {degrees(current.temperature)}</small></>}
+          sub={feelsSub}
+          onClick={() => setSelectedMetric("feelsLike")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="wind" size={13} />}
+          caption={t("detailWind")}
+          visual={
+            <WindCompass
+              speed={current.windSpeed}
+              direction={current.windDirection}
+              unit={windUnit()}
+            />
+          }
+          sub={`${windDirToCompass(current.windDirection)}${
+            typeof gusts === "number" ? ` · Gusts ${Math.round(gusts)} ${windUnit()}` : ""
+          }`}
+          onClick={() => setSelectedMetric("wind")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="leaf" size={13} />}
+          wide
+          caption={t("detailAirQuality")}
+          value={airQuality ? `${airQuality.usAqi}` : "—"}
+          sub={
+            airQuality
+              ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
+              : t("detailLoading")
+          }
+          severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
+          onClick={() => setSelectedMetric("airQuality")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="moon" size={13} />}
+          caption={t("detailMoonPhase")}
+          visual={<MoonDisc fraction={moon.fraction} />}
+          sub={`${moon.name} · ${moon.illumination}% lit`}
+          onClick={() => setSelectedMetric("moon")}
         />
         <DetailCard
           surface={surface}
@@ -318,27 +262,52 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
         />
         <DetailCard
           surface={surface}
-          icon={<Icon name="moon" size={13} />}
-          caption={t("detailMoonPhase")}
-          visual={<MoonDisc fraction={moon.fraction} />}
-          sub={`${moon.name} · ${moon.illumination}% lit`}
-          onClick={() => setSelectedMetric("moon")}
+          icon={<Icon name="sun" size={13} />}
+          caption={t("detailUvIndex")}
+          value={Math.round(uv)}
+          sub={uvLabel(uv)}
+          severity={uv / 11}
+          onClick={() => setSelectedMetric("uv")}
         />
         <DetailCard
           surface={surface}
-          icon={<Icon name="wind" size={13} />}
-          caption={t("detailWind")}
-          visual={
-            <WindCompass
-              speed={current.windSpeed}
-              direction={current.windDirection}
-              unit={windUnit()}
-            />
-          }
-          sub={`${windDirToCompass(current.windDirection)}${
-            typeof gusts === "number" ? ` · Gusts ${Math.round(gusts)} ${windUnit()}` : ""
-          }`}
-          onClick={() => setSelectedMetric("wind")}
+          icon={<Icon name="calendar" size={13} />}
+          caption="Averages"
+          value={<>H:{degrees(weather.todayHigh)}<small>L:{degrees(weather.todayLow)}</small></>}
+          sub="Compare with historical averages"
+          onClick={() => setSelectedMetric("averages")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="droplet" size={13} />}
+          caption={t("detailPrecipitation")}
+          value={formatPrecipitation(current.precipitation, rainUnit)}
+          sub={`${today?.precipProbabilityMax ?? 0}% chance today`}
+          onClick={() => setSelectedMetric("precipitation")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="eye" size={13} />}
+          caption={t("detailVisibility")}
+          value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
+          sub={hasVisibility ? visibilityNote(current.visibility!) : t("detailUnavailable")}
+          onClick={() => setSelectedMetric("visibility")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="droplet" size={13} />}
+          caption={t("detailHumidity")}
+          value={`${Math.round(current.humidity)}%`}
+          sub={humidityNote(current.humidity)}
+          onClick={() => setSelectedMetric("humidity")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="gauge" size={13} />}
+          caption={t("detailPressure")}
+          visual={<PressureGauge hPa={current.pressure} />}
+          sub={pressureLabel(current.pressure)}
+          onClick={() => setSelectedMetric("pressure")}
         />
         <DetailCard
           surface={surface}
@@ -351,38 +320,6 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
               : windUnit()
           }
           onClick={() => setSelectedMetric("gusts")}
-        />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="droplet" size={13} />}
-          caption={t("detailPrecipitation")}
-          value={`${current.precipitation.toFixed(1)} mm`}
-          sub={`${today?.precipProbabilityMax ?? 0}% chance today`}
-          onClick={() => setSelectedMetric("precipitation")}
-        />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="thermometer" size={13} />}
-          caption={t("detailFeelsLike")}
-          value={degrees(current.feelsLike)}
-          sub={feelsSub}
-          onClick={() => setSelectedMetric("feelsLike")}
-        />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="droplet" size={13} />}
-          caption={t("detailHumidity")}
-          value={`${Math.round(current.humidity)}%`}
-          sub={humidityNote(current.humidity)}
-          onClick={() => setSelectedMetric("humidity")}
-        />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="eye" size={13} />}
-          caption={t("detailVisibility")}
-          value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
-          sub={hasVisibility ? visibilityNote(current.visibility!) : t("detailUnavailable")}
-          onClick={() => setSelectedMetric("visibility")}
         />
         <DetailCard
           surface={surface}
@@ -400,35 +337,17 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
           }
           onClick={() => setSelectedMetric("cloudCover")}
         />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="gauge" size={13} />}
-          caption={t("detailPressure")}
-          visual={<PressureGauge hPa={current.pressure} />}
-          sub={pressureLabel(current.pressure)}
-          onClick={() => setSelectedMetric("pressure")}
-        />
-        <DetailCard
-          surface={surface}
-          icon={<Icon name="leaf" size={13} />}
-          caption={t("detailAirQuality")}
-          value={airQuality ? `${airQuality.usAqi}` : "—"}
-          sub={
-            airQuality
-              ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
-              : t("detailLoading")
-          }
-          severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
-          onClick={() => setSelectedMetric("airQuality")}
-        />
       </section>
       {selectedMetric && (
-        <DetailModal
-          metric={selectedMetric}
-          weather={weather}
-          airQuality={airQuality}
-          onClose={() => setSelectedMetric(null)}
-        />
+        <Suspense fallback={<div className="sheet-overlay" role="status">Loading details…</div>}>
+          <DetailModal
+            city={city}
+            metric={selectedMetric}
+            weather={weather}
+            airQuality={airQuality}
+            onClose={() => setSelectedMetric(null)}
+          />
+        </Suspense>
       )}
     </>
   );

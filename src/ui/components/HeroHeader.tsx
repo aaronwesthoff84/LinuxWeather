@@ -4,6 +4,8 @@ import { labelFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
 import { clockTime } from "../../utils/format";
 import { t } from "../strings";
+import { MoonDisc } from "./SkyVisuals";
+import { moonPhase } from "../../services/astronomyService";
 import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
@@ -47,33 +49,38 @@ export function HeroHeader({ city, weather, lastUpdated, stale, onRefresh }: Pro
 
   return (
     <header className="hero fade-in">
+      {!current.isDay && current.weatherCode <= 1 && (
+        <MoonDisc fraction={moonPhase(new Date(current.time)).fraction} />
+      )}
       {city.isCurrent && <div className="hero-kicker">My Location</div>}
       <div className="city">{displayCityName(city)}</div>
       <div className="temp">{degrees(current.temperature)}</div>
-      <div className="summary hero-summary-row">
-        <WeatherIcon code={current.weatherCode} isDay={current.isDay} size={24} className="hero-glyph" />
-        <span>{labelFor(current.weatherCode)}</span>
-      </div>
       <div className="hero-meta">Feels Like: {degrees(current.feelsLike)}</div>
       <div className="hilo">
         H:{degrees(todayHigh)} &nbsp; L:{degrees(todayLow)}
       </div>
-      {today && (
-        <div className="hero-sun">
-          <span>Sunrise {clockTime(today.sunrise, timezone)}</span>
-          <span>Sunset {clockTime(today.sunset, timezone)}</span>
+      <div className="hero-context">
+        <div className="summary hero-summary-row">
+          <WeatherIcon code={current.weatherCode} isDay={current.isDay} size={24} className="hero-glyph" />
+          <span>{labelFor(current.weatherCode)}</span>
         </div>
-      )}
-      {updatedText && (
-        <button
-          type="button"
-          className={`hero-updated hero-updated-btn ${stale ? "hero-updated--stale" : ""}`}
-          onClick={onRefresh}
-          title={t("tapToRefresh")}
-        >
-          {stale ? t("stalePrefix", { text: updatedText }) : updatedText}
-        </button>
-      )}
+        {today && (
+          <div className="hero-sun">
+            <span>Sunrise {clockTime(today.sunrise, timezone)}</span>
+            <span>Sunset {clockTime(today.sunset, timezone)}</span>
+          </div>
+        )}
+        {updatedText && (
+          <button
+            type="button"
+            className={`hero-updated hero-updated-btn ${stale ? "hero-updated--stale" : ""}`}
+            onClick={onRefresh}
+            title={t("tapToRefresh")}
+          >
+            {stale ? t("stalePrefix", { text: updatedText }) : updatedText}
+          </button>
+        )}
+      </div>
     </header>
   );
 }

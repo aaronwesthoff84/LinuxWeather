@@ -6,7 +6,7 @@ import { sceneFor } from "./services/gradientService";
 import { degrees } from "./services/unitService";
 import { labelFor } from "./data/weatherCodes";
 import { HeroHeader } from "./ui/components/HeroHeader";
-import { HourlyStrip } from "./ui/components/HourlyStrip";
+import { HourlyStrip, type HourlyMode } from "./ui/components/HourlyStrip";
 import { DailyForecast } from "./ui/components/DailyForecast";
 import { DetailGrid } from "./ui/components/DetailGrid";
 import { CitySearch } from "./ui/components/CitySearch";
@@ -50,19 +50,12 @@ export default function App() {
   const [trayPopupOpen, setTrayPopupOpen] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [onboardingMessage, setOnboardingMessage] = useState<string | null>(null);
-  const [isWideScreen, setIsWideScreen] = useState(false);
+  const [mode, setMode] = useState<HourlyMode>("conditions");
   const onboardingRan = useRef(false);
 
   const selectedCity = cities.find((c) => c.id === selectedId) ?? null;
   const entry = selectedId ? weatherByCity[selectedId] : undefined;
   const airQuality = selectedId ? airQualityByCity[selectedId] : undefined;
-
-  useEffect(() => {
-    const handleResize = () => setIsWideScreen(window.innerWidth >= 1100);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   // Setup Tauri Tray global callbacks
   useEffect(() => {
@@ -189,7 +182,7 @@ export default function App() {
   const surface = scene?.surface ?? "rgba(255,255,255,0.12)";
 
   return (
-    <div className="app">
+    <div className="app" data-day={scene?.isDay}>
       {scene && <AnimatedBackground scene={scene} reducedMotion={settings.reducedMotion} />}
       <div className="app-shell">
         <div className="topbar">
@@ -280,33 +273,18 @@ export default function App() {
                 stale={entry.stale}
                 onRefresh={() => void loadWeather(selectedCity.id, true)}
               />
-              {isWideScreen ? (
-                <div className="forecast-col">
-                  <HourlyStrip weather={entry.data} surface={surface} />
-                  {settings.showRadar ? (
-                    <div className="forecast-split">
-                      <DailyForecast weather={entry.data} surface={surface} />
-                      <ErrorBoundary scope="Radar Map" compact>
-                        <RadarMap city={selectedCity} surface={surface} />
-                      </ErrorBoundary>
-                    </div>
-                  ) : (
-                    <DailyForecast weather={entry.data} surface={surface} />
-                  )}
-                  <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
-                </div>
-              ) : (
-                <div className="forecast-col">
-                  <HourlyStrip weather={entry.data} surface={surface} />
+              <div className="forecast-col">
+                <HourlyStrip weather={entry.data} surface={surface} mode={mode} onMode={setMode} />
+                <div className={settings.showRadar ? "forecast-split" : undefined}>
+                  <DailyForecast weather={entry.data} surface={surface} mode={mode} />
                   {settings.showRadar && (
                     <ErrorBoundary scope="Radar Map" compact>
-                      <RadarMap city={selectedCity} surface={surface} />
+                      <RadarMap city={selectedCity} timezone={entry.data.timezone} surface={surface} temperature={entry.data.current.temperature} />
                     </ErrorBoundary>
                   )}
-                  <DailyForecast weather={entry.data} surface={surface} />
-                  <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
                 </div>
-              )}
+                <DetailGrid city={selectedCity} weather={entry.data} airQuality={airQuality} surface={surface} />
+              </div>
             </>
           )}
         </div>
