@@ -4,15 +4,15 @@ type Raster = Pick<ImageData, "data" | "width" | "height">;
 
 // Track only pixels with a radar return. The same displacement field is used
 // in both directions so matching echoes meet at the same intermediate point.
-export function historyMotion(older: Raster, newer: Raster, radius: number) {
+export function historyField(older: Raster, newer: Raster, radius: number) {
   const vectors = estimateMotion(older, newer, radius, false, true);
   if (!vectors.some((v) => v.dx || v.dy)) return;
   const { width, height } = older;
-  function particles(image: Raster, backward: boolean) {
-    const source = image.data;
-    const stride = 16,
-      cols = Math.ceil(width / stride) + 1;
-    const field = Array.from({ length: cols * (Math.ceil(height / stride) + 1) }, (_, i) => {
+  const stride = 16,
+    cols = Math.ceil(width / stride) + 1,
+    rows = Math.ceil(height / stride) + 1;
+  function grid(backward: boolean) {
+    return Array.from({ length: cols * rows }, (_, i) => {
       const x = (i % cols) * stride,
         y = Math.floor(i / cols) * stride;
       let sum = 0,
@@ -30,6 +30,33 @@ export function historyMotion(older: Raster, newer: Raster, radius: number) {
       }
       return { u: sum ? u / sum : 0, v: sum ? v / sum : 0 };
     });
+  }
+  return { stride, cols, rows, forward: grid(false), backward: grid(true) };
+}
+
+export function historyTexture(older: Raster, newer: Raster, radius: number) {
+  const field = historyField(older, newer, radius);
+  if (!field) return;
+  const { stride, cols, rows, forward, backward } = field;
+  // Signed displacements at 1/8 pixel precision, two components per endpoint.
+  const pixels = new Uint8ClampedArray(cols * rows * 4);
+  for (let i = 0; i < forward.length; i++) {
+    const a = forward[i]!,
+      b = backward[i]!;
+    pixels.set([128 + a.u * 8, 128 + a.v * 8, 128 + b.u * 8, 128 + b.v * 8], 4 * i);
+  }
+  return { pixels, cols, rows, stride };
+}
+export type MotionTexture = NonNullable<ReturnType<typeof historyTexture>>;
+
+export function historyMotion(older: Raster, newer: Raster, radius: number) {
+  const grid = historyField(older, newer, radius);
+  if (!grid) return;
+  const { width, height } = older;
+  const { stride, cols, forward, backward: reverse } = grid;
+  function particles(image: Raster, backward: boolean) {
+    const source = image.data;
+    const field = backward ? reverse : forward;
     let n = 0;
     for (let i = 3; i < source.length; i += 4) if (source[i]) n++;
     const indices = new Uint32Array(n),

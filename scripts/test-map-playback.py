@@ -42,6 +42,13 @@ def image(width, height, minutes):
 def run(browser):
     page = browser.new_page(viewport={"width": 1200, "height": 800})
     page.clock.set_fixed_time(NOW)
+    if os.getenv("WEATHER_SOFTWARE"):
+        page.add_init_script("""{
+          const get=HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext=function(type,...args){
+            return type==="webgl2"?null:get.call(this,type,...args);
+          };
+        }""")
     page.add_init_script("(" + SEED + ")()")
     errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -73,7 +80,7 @@ def run(browser):
                     time.sleep(1.2)
             tile = Image.new("RGBA", (256, 256))
             ImageDraw.Draw(tile).ellipse(
-                (40 + minute, 50, 90 + minute, 100), fill=(80, 150, 255, 210)
+                (5 + minute, 10, 160 + minute, 205), fill=(80, 150, 255, 210)
             )
             data = BytesIO()
             tile.save(data, format="PNG")
@@ -199,6 +206,7 @@ def run(browser):
     assert len(requests) == count and scan.count() == 0
     page.locator(".layers-button").click()
     page.locator(".layer-menu button").filter(has_text="Precipitation").click()
+    page.locator(".expand").click()
     page.wait_for_selector(".radar-scan")
     slider.press("Home")
     page.wait_for_function(
@@ -208,7 +216,7 @@ def run(browser):
     page.evaluate("""()=>{
       window.motion=new Set();window.missing=0; window.blended=0; window.seen=new Set();
       window.monitor=setInterval(()=>{
-        const scans=[...document.querySelectorAll('.radar-scan')];
+        const scans=[...document.querySelectorAll('.radar-scan')].filter(el=>getComputedStyle(el).visibility!=='hidden');
         const alpha=scans.map(el=>Number(getComputedStyle(el).opacity));
         if(alpha.reduce((a,b)=>a+b,0)<.95 || document.querySelector('.radar-loading'))window.missing++;
         if(alpha.some(a=>a>.05 && a<.95))window.blended++;

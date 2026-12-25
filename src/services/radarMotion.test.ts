@@ -1,4 +1,4 @@
-import { historyMotion } from "./radarHistory";
+import { historyMotion, historyTexture } from "./radarHistory";
 import { describe, it, expect } from "vitest";
 import {
   coversRadarView,
@@ -29,6 +29,15 @@ describe("projected radar", () => {
     const latest = raster(244);
     const vectors = estimateMotion(raster(236), latest, 12);
     expect(vectors.length).toBeGreaterThan(0);
+    const texture = historyTexture(raster(236), latest, 12)!;
+    // Both ends encode an eight-pixel horizontal shift, with no vertical motion.
+    const cell = (4 * texture.cols + 15) * 4;
+    for (const component of [cell, cell + 2]) {
+      // Patch matching blends neighboring estimates, so allow subpixel error.
+      expect((texture.pixels[component]! - 128) / 8).toBeCloseTo(8, 0);
+      expect(texture.pixels[component + 1]).toBe(128);
+    }
+    expect(historyTexture(latest, latest, 12)).toBeUndefined();
     const between = historyMotion(raster(236), latest, 12);
     const midpoint = between!(0.5);
     // At halfway the echo should have moved four pixels, without ghosts at the edges.

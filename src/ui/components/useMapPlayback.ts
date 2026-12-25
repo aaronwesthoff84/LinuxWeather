@@ -1,4 +1,6 @@
 import L from "leaflet";
+import { createRadarBlend } from "./radarBlend";
+import type { MotionTexture } from "../../services/radarHistory";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { ScanCache, goesUrl, satelliteStep, satelliteZoom } from "../../services/goesService";
@@ -89,8 +91,17 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
   let version = 0,
     timer = 0,
     fade = 0;
-  const transitionMs = 850;
-  type Tween = { worker: Worker; from: string; to: string; ready: boolean };
+  const transitionMs = 900;
+  let gpu: ReturnType<typeof createRadarBlend>;
+  let triedGpu = false;
+  type Tween = {
+    worker: Worker;
+    from: string;
+    to: string;
+    ready: boolean;
+    texture?: MotionTexture;
+    older: ImageData;
+  };
   let prepared: Tween | undefined;
   let finishMotion: (() => void) | undefined;
   function prepareHistory(from: Step, to: Step, older: ImageData, newer: ImageData) {
@@ -112,14 +123,21 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
     const worker = new Worker(new URL("../../services/history.worker.ts", import.meta.url), {
       type: "module",
     });
-    const tween = { worker, from: from.key, to: to.key, ready: false };
+    if (!triedGpu) {
+      triedGpu = true;
+      gpu = createRadarBlend();
+    }
+    const tween: Tween = { worker, from: from.key, to: to.key, ready: false, older };
     prepared = tween;
     worker.onmessage = ({ data }) => {
       tween.ready = data.ready;
+      tween.texture = data.texture;
+      if (data.texture) worker.terminate();
     };
     worker.postMessage({
       older,
       newer,
+      gpu: gpu?.available() ?? false,
       radius: Math.max(2, Math.round(12 * 2 ** (view.zoom - 7))),
     });
   }
@@ -133,12 +151,37 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
       ctx = canvas.getContext("2d")!;
     let raf = 0;
     const finish = () => {
+      gpu?.canvas.remove();
+      canvas.style.visibility = "";
       cancelAnimationFrame(raf);
       tween.worker.terminate();
       ctx.putImageData(image, 0, 0);
       finishMotion = undefined;
     };
     finishMotion = finish;
+    if (tween.texture && gpu) {
+      const renderer = gpu;
+      if (!renderer.prepare(tween.older, image, tween.texture)) return;
+      const surface = renderer.canvas;
+      surface.dataset.scan = tween.to;
+      surface.dataset.interpolated = "true";
+      position(surface);
+      pane.appendChild(surface);
+      canvas.getAnimations().forEach((a) => a.cancel());
+      canvas.style.visibility = "hidden";
+      old.remove();
+      const draw = (timestamp: number) => {
+        const t = Math.max(0, (timestamp - start) / transitionMs);
+        if (t >= 1 || !renderer.available()) {
+          finish();
+          return;
+        }
+        renderer.draw(t);
+        raf = requestAnimationFrame(draw);
+      };
+      draw(start);
+      return;
+    }
     const tick = () => {
       const t = (performance.now() - start) / transitionMs;
       if (t >= 1) {
@@ -274,6 +317,7 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
         active.getAnimations().forEach((animation) => animation.cancel());
       }
       position(active);
+      if (gpu?.canvas.isConnected) position(gpu.canvas);
       return;
     }
     finishMotion?.();
@@ -413,6 +457,7 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
       map.off("moveend resize", render);
       pane.remove();
       clear();
+      gpu?.dispose();
     },
   };
 }
