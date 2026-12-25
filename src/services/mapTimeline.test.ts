@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { START, END, STEP, closestFrame, nextOffset } from "./mapTimeline";
+import { START, END, STEP, closestFrame, nextOffset, radarStep } from "./mapTimeline";
 import { sampleAtTime } from "./regionService";
 
 describe("map timeline", () => {
@@ -20,6 +20,21 @@ describe("map timeline", () => {
     expect(
       closestFrame([...frames, { timestamp: 600000, forecast: true, tileUrlTemplate: "" }], 0, 10)
     ).toBe(1);
+  });
+  it("buffers scans and projections under different keys and prefers real nowcasts", () => {
+    const scans = [-30, 0].map((minutes) => ({
+      timestamp: minutes * 60000,
+      forecast: false,
+      tileUrlTemplate: "",
+    }));
+    const observed = radarStep(scans, 0, 0);
+    const projected = radarStep(scans, 0, 60);
+    expect(projected?.ratio).toBe(2);
+    expect(projected?.key).not.toBe(observed?.key);
+    expect(projected?.key).not.toBe(radarStep(scans, 0, 50)?.key);
+    const forecast = { timestamp: 3600000, forecast: true, tileUrlTemplate: "" };
+    expect(radarStep([...scans, forecast], 0, 60)?.scan).toBe(forecast);
+    expect(radarStep(scans, 21 * 60000, 60)).toBeUndefined();
   });
   it("samples across midnight, interpolates vectors across north and respects coverage", () => {
     const times = [-3600000, 0];

@@ -41,6 +41,7 @@ export default function App() {
   const settings = useAppStore((s) => s.settings);
   const hasOnboarded = useAppStore((s) => s.hasOnboarded);
   const weatherByCity = useAppStore((s) => s.weatherByCity);
+  const loadAirQuality = useAppStore((s) => s.loadAirQuality);
   const airQualityByCity = useAppStore((s) => s.airQualityByCity);
   const loadWeather = useAppStore((s) => s.loadWeather);
   const refreshAll = useAppStore((s) => s.refreshAll);
@@ -139,12 +140,18 @@ export default function App() {
   }, [selectedId, weatherByCity, loadWeather]);
 
   useEffect(() => {
+    // Weather is persisted between sessions, but the air-quality reading isn't.
+    if (selectedId && airQuality === undefined) void loadAirQuality(selectedId);
+  }, [selectedId, airQuality, loadAirQuality]);
+
+  useEffect(() => {
     const handleOnline = () => {
+      if (selectedId && !airQuality) void loadAirQuality(selectedId);
       void flushPendingRetries();
     };
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
-  }, [flushPendingRetries]);
+  }, [flushPendingRetries, selectedId, airQuality, loadAirQuality]);
 
   useEffect(() => {
     if (settings.autoRefreshMinutes <= 0) return;

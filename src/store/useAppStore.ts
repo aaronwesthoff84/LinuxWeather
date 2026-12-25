@@ -185,7 +185,7 @@ export const useAppStore = create<AppState>()(
           void get().loadWeather(id);
         } else {
           void get().loadAlerts(id);
-          if (get().airQualityByCity[id] === undefined) {
+          if (get().airQualityByCity[id] == null) {
             void get().loadAirQuality(id);
           }
         }
@@ -257,7 +257,7 @@ export const useAppStore = create<AppState>()(
         const city = get().cities.find((c) => c.id === id);
         if (!city) return;
 
-        aqControllers.get(id)?.abort();
+        if (aqControllers.has(id)) return;
         const controller = new AbortController();
         aqControllers.set(id, controller);
         const seq = (aqSeq.get(id) ?? 0) + 1;
@@ -281,7 +281,11 @@ export const useAppStore = create<AppState>()(
           }));
         } catch (err) {
           if (isAbortError(err)) return;
-          // Graceful fallback: leave existing/missing AQI entry untouched
+          if (aqSeq.get(id) === seq && get().cities.some((c) => c.id === id)) {
+            set((s) => ({
+              airQualityByCity: { ...s.airQualityByCity, [id]: s.airQualityByCity[id] ?? null },
+            }));
+          }
         } finally {
           if (aqControllers.get(id) === controller) {
             aqControllers.delete(id);
@@ -293,6 +297,7 @@ export const useAppStore = create<AppState>()(
         const city = get().cities.find((c) => c.id === id);
         if (!city) return;
 
+        void get().loadAirQuality(id);
         const currentEntry = get().weatherByCity[id];
         const now = Date.now();
 
@@ -377,7 +382,6 @@ export const useAppStore = create<AppState>()(
 
         if (get().cities.some((c) => c.id === id) && weatherSeq.get(id) === seq) {
           void get().loadAlerts(id);
-          void get().loadAirQuality(id);
         }
       },
 

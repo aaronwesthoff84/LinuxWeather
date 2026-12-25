@@ -2,7 +2,9 @@ import L from "leaflet";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { ScanCache, goesUrl, satelliteStep, satelliteZoom } from "../../services/goesService";
-import { nextOffset } from "../../services/mapTimeline";
+import { radarSourceZoom } from "../../services/radarMotion";
+import { mosaic } from "./radarTiles";
+import { nextOffset, radarStep } from "../../services/mapTimeline";
 import type { RadarFrame } from "../../services/radarService";
 
 type Step = NonNullable<ReturnType<typeof satelliteStep>>;
@@ -16,9 +18,11 @@ type Status = {
   visible?: Step;
 };
 
-function viewport(map: L.Map, old?: View): View {
+function viewport(map: L.Map, radar: boolean, old?: View): View {
   const bounds = map.getSize();
-  const zoom = satelliteZoom(map.getCenter().lat, map.getZoom(), bounds.x, bounds.y);
+  const zoom = radar
+    ? radarSourceZoom(map.getZoom(), bounds.x, bounds.y)
+    : satelliteZoom(map.getCenter().lat, map.getZoom(), bounds.x, bounds.y);
   const center = map.project(map.getCenter(), zoom);
   const half = bounds.multiplyBy(map.getZoomScale(zoom, map.getZoom()) / 2).ceil();
   if (old?.zoom === zoom) {
@@ -37,6 +41,14 @@ function viewport(map: L.Map, old?: View): View {
 
 async function readImage(frame: RadarFrame, view: View, signal: AbortSignal) {
   const { zoom, origin, size } = view;
+  if (!frame.goes)
+    return mosaic(
+      frame.tileUrlTemplate,
+      zoom,
+      origin,
+      size,
+      AbortSignal.any([signal, AbortSignal.timeout(10000)])
+    );
   const response = await fetch(goesUrl(frame.tileUrlTemplate, zoom, origin, size), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   });
@@ -61,13 +73,13 @@ async function readImage(frame: RadarFrame, view: View, signal: AbortSignal) {
 
 // A view owns one motion worker. One foreground step or one look-ahead step
 // may be in flight, each requiring at most two independent observations.
-function createRenderer(map: L.Map, report: (status: Status) => void) {
+function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => void) {
   const pane = L.DomUtil.create(
     "div",
-    "satellite-frames leaflet-zoom-hide",
+    radar ? "radar-frames leaflet-zoom-hide" : "satellite-frames leaflet-zoom-hide",
     map.getPanes().overlayPane
   );
-  let view = viewport(map),
+  let view = viewport(map, radar),
     cache = new ScanCache();
   let worker: Worker | undefined,
     motionKey = "";
@@ -111,8 +123,8 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
       worker.postMessage({
         older,
         image,
-        infrared: true,
-        radius: Math.max(2, Math.round(30 * 2 ** (view.zoom - 7))),
+        infrared: !radar,
+        radius: Math.max(2, Math.round((radar ? 24 : 30) * 2 ** (view.zoom - 7))),
       });
     }
     const engine = worker;
@@ -172,7 +184,7 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
       return;
     }
     const canvas = document.createElement("canvas");
-    canvas.className = "satellite-scan";
+    canvas.className = radar ? "radar-scan" : "satellite-scan";
     canvas.width = image.width;
     canvas.height = image.height;
     canvas.dataset.scan = step.key;
@@ -185,9 +197,16 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
     visible = step;
     pane.appendChild(canvas);
     if (retiring && animate) {
-      // Composite within a single translucent pane so opacity stays constant during the dissolve.
-      canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: "ease-in-out" });
-      fade = window.setTimeout(() => retiring?.remove(), 660);
+      // Rain tiles have transparent pixels. Blend both premultiplied frames
+      // in an isolated pane so fading echoes don't disappear at the last tick.
+      const options: KeyframeAnimationOptions = {
+        duration: 850,
+        easing: "linear",
+        fill: "forwards",
+      };
+      if (radar) retiring.animate([{ opacity: 1 }, { opacity: 0 }], options);
+      canvas.animate([{ opacity: 0 }, { opacity: 1 }], options);
+      fade = window.setTimeout(() => retiring?.remove(), 860);
     } else retiring?.remove();
   }
   let current: Step | undefined,
@@ -201,7 +220,7 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
       clear();
       return;
     }
-    const area = viewport(map, view);
+    const area = viewport(map, radar, view);
     if (area !== view) {
       clear();
       cache = new ScanCache();
@@ -217,15 +236,16 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
       const start = center.subtract(half).floor(),
         end = center.add(half).ceil();
       let partial = false,
-        covered = false;
-      for (let y = start.y; y < end.y; y += 3) {
-        for (let x = start.x; x < end.x; x += 3) {
-          if (image.data[(y * image.width + x) * 4 + 3]) covered = true;
-          else partial = true;
+        covered = radar; // Clear radar pixels are valid observations of dry weather.
+      if (!radar)
+        for (let y = start.y; y < end.y; y += 3) {
+          for (let x = start.x; x < end.x; x += 3) {
+            if (image.data[(y * image.width + x) * 4 + 3]) covered = true;
+            else partial = true;
+            if (partial && covered) break;
+          }
           if (partial && covered) break;
         }
-        if (partial && covered) break;
-      }
       if (!covered) {
         clear();
         report({ key: step.key, waiting: false, failed: true });
@@ -248,8 +268,9 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
           .then(ready)
           .catch(() => {
             if (token !== version) return;
-            clear();
-            report({ key: step.key, waiting: false, failed: true });
+            if (!radar) clear();
+            report({ key: step.key, visible, waiting: false, failed: true });
+            if (radar && !next) timer = window.setTimeout(render, 15000);
           }),
       job?.key === step.key || next ? 0 : 120
     );
@@ -273,35 +294,36 @@ function createRenderer(map: L.Map, report: (status: Status) => void) {
   };
 }
 
-export function useSatellite(
+export function useMapPlayback(
   mapRef: RefObject<L.Map | null>,
   frames: RadarFrame[],
-  enabled: boolean,
+  mode: "radar" | "satellite" | null,
   now: number,
   offset: number,
   playing: boolean,
   reduced: boolean,
   city: string
 ) {
+  const stepFor = mode === "radar" ? radarStep : satelliteStep;
   const [status, setStatus] = useState<Status>();
   const renderer = useRef<ReturnType<typeof createRenderer> | null>(null);
   useEffect(() => {
-    if (!enabled || !mapRef.current) return;
-    const layer = createRenderer(mapRef.current, setStatus);
+    if (!mode || !mapRef.current) return;
+    const layer = createRenderer(mapRef.current, mode === "radar", setStatus);
     renderer.current = layer;
     return () => {
       layer.destroy();
       renderer.current = null;
     };
-  }, [mapRef, enabled, city]);
+  }, [mapRef, mode, city]);
   useEffect(() => {
     renderer.current?.show(
-      satelliteStep(frames, now, offset),
-      playing ? satelliteStep(frames, now, nextOffset(offset)) : undefined,
+      stepFor(frames, now, offset),
+      playing ? stepFor(frames, now, nextOffset(offset)) : undefined,
       playing && !reduced && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
-  }, [frames, now, offset, playing, reduced, enabled, city]);
-  const step = enabled ? satelliteStep(frames, now, offset) : undefined;
+  }, [frames, now, offset, playing, reduced, stepFor, mode, city]);
+  const step = mode ? stepFor(frames, now, offset) : undefined;
   if (!step) return;
   return status?.key === step.key
     ? status

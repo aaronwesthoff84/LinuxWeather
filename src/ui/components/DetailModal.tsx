@@ -459,7 +459,7 @@ export function DetailModal({ city, metric, weather, airQuality, onClose }: Prop
               <div className="ios-modal-hero">
                 <div className="ios-modal-value">{airQuality ? airQuality.usAqi : "—"}</div>
                 <div className="ios-modal-sub">
-                  {airQuality ? `${airQuality.label} · Scale: US AQI` : "Air quality data unavailable"}
+                  {airQuality ? `${airQuality.label} · Scale: US AQI` : airQuality === undefined ? "Loading…" : "Air quality data unavailable"}
                 </div>
               </div>
               {airQuality && (

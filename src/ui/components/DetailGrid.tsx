@@ -223,7 +223,7 @@ export function DetailGrid({ city, weather, airQuality, surface }: Props) {
           sub={
             airQuality
               ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
-              : t("detailLoading")
+              : airQuality === null ? "Unavailable · Refresh to retry" : t("detailLoading")
           }
           severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
           onClick={() => setSelectedMetric("airQuality")}

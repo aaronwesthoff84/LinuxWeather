@@ -23,7 +23,7 @@ SEED = """() => {
       weatherCode:0,tempMin:20,tempMax:36,windMax:6,uvIndexMax:3,precipProbabilityMax:5}))};
   const state = {cities:[{id:'a',latitude:42.5,longitude:-70.5,name:'Test',isCurrent:true}],
     selectedId:'a',weatherByCity:{a:{status:'ready',data,lastUpdated:Date.parse(iso(15))}},
-    airQualityByCity:{a:{usAqi:34,label:'Good',dominantPollutant:'Ozone'}},
+    airQualityByCity:{},
     settings:{showRadar:true,radarLayer:'satellite',autoRefreshMinutes:0,reducedMotion:false}};
   localStorage.setItem('linux-weather-state-v1',JSON.stringify({version:4,state}));
 }"""
@@ -46,11 +46,42 @@ def run(browser):
     errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     fail = False
+    radar_requests = set()
 
     def respond(route):
         url = urlparse(route.request.url)
         if url.netloc == urlparse(URL).netloc:
             return route.continue_()
+        if url.hostname == "air-quality-api.open-meteo.com":
+            return route.fulfill(json={"current": {"us_aqi": 39, "us_aqi_pm2_5": 39}})
+        if url.hostname == "api.rainviewer.com":
+            past = [
+                {"time": int(NOW.timestamp()) - m * 60, "path": "/radar/" + str(m)}
+                for m in range(120, -1, -10)
+            ]
+            return route.fulfill(
+                json={
+                    "host": "https://tilecache.rainviewer.com",
+                    "radar": {"past": past},
+                }
+            )
+        if url.hostname == "tilecache.rainviewer.com":
+            minute = int(url.path.split("/")[2])
+            if minute not in radar_requests:
+                radar_requests.add(minute)
+                if minute == 70:
+                    time.sleep(1.2)
+            tile = Image.new("RGBA", (256, 256))
+            ImageDraw.Draw(tile).ellipse(
+                (40 + minute, 50, 90 + minute, 100), fill=(80, 150, 255, 210)
+            )
+            data = BytesIO()
+            tile.save(data, format="PNG")
+            return route.fulfill(
+                content_type="image/png",
+                body=data.getvalue(),
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
         if url.hostname == "nowcoast.noaa.gov":
             query = parse_qs(url.query)
             if query["request"] == ["GetCapabilities"]:
@@ -89,6 +120,15 @@ def run(browser):
         scan.wait_for(state="attached")
 
     ready("GOES IR")
+    assert page.locator(".hourly .forecast-trend").count() == 0
+    assert (
+        "39" in page.get_by_role("button", name="Open Air Quality details").inner_text()
+    )
+    assert page.locator(".radar-map .map-reading").evaluate("""el=>{
+        const r=document.createRange();r.selectNodeContents(el);
+        const a=r.getBoundingClientRect(),b=el.getBoundingClientRect();
+        return Math.abs(a.x+a.width/2-b.x-b.width/2)<1 && Math.abs(a.y+a.height/2-b.y-b.height/2)<1;
+    }""")
     for attempt in ["cold", "warm"]:
         start = time.monotonic()
         count = len(requests)
@@ -146,6 +186,35 @@ def run(browser):
     page.locator(".leaflet-control-zoom-in").click()
     page.wait_for_timeout(650)
     assert len(requests) == count and scan.count() == 0
+    page.locator(".layers-button").click()
+    page.locator(".layer-menu button").filter(has_text="Precipitation").click()
+    page.wait_for_selector(".radar-scan")
+    slider.press("Home")
+    page.wait_for_function(
+        "stamp=>document.querySelector('.radar-scan:last-child')?.dataset.scan===stamp",
+        arg=str(int((NOW.timestamp() - 5400) * 1000)),
+    )
+    page.evaluate("""()=>{
+      window.missing=0; window.blended=0; window.seen=new Set();
+      window.monitor=setInterval(()=>{
+        const scans=[...document.querySelectorAll('.radar-scan')];
+        const alpha=scans.map(el=>Number(getComputedStyle(el).opacity));
+        if(alpha.reduce((a,b)=>a+b,0)<.95 || document.querySelector('.radar-loading'))window.missing++;
+        if(alpha.some(a=>a>.05 && a<.95))window.blended++;
+        for(const el of scans)window.seen.add(el.dataset.scan);
+      },16)
+    }""")
+    page.locator(".radar-btn").click()
+    page.wait_for_function(
+        "()=>seen.size>=16 && document.querySelector('.radar-scrub').value==='-90'",
+        timeout=30000,
+    )
+    page.locator(".radar-btn").click()
+    missing, blended = page.evaluate(
+        "()=>{clearInterval(monitor);return [missing,blended]}"
+    )
+    print("Radar playback", missing, "gaps,", blended, "blended samples")
+    assert missing == 0 and blended > 100
     assert not errors, errors
     print("PASS: playback, projected clouds, zoom, throttling, layer teardown")
 

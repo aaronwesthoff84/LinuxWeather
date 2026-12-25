@@ -1,4 +1,3 @@
-import { ForecastTrend } from "./ForecastTrend";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
 import { labelFor } from "../../data/weatherCodes";
@@ -92,7 +91,6 @@ export function HourlyStrip({ weather, surface, mode, onMode }: Props) {
             {metrics[mode][0]}
             <small>{metrics[mode][1]}</small>
           </div>
-          <ForecastTrend hours={hours} metric={mode} />
           <div className="hourly-header-actions">
             <div className="hourly-mode-toggle" role="group" aria-label="Forecast metric">
               {(["conditions", "precip", "wind"] as const).map((key) => (

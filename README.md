@@ -84,7 +84,7 @@ cd src-tauri && cargo check
 
 Start Vite and set `WEATHER_URL` to its local address (default `http://127.0.0.1:5181/`). The optional browser test uses Python 3.11+, Pillow and Playwright with Chromium. Run `python -m pip install playwright pillow`, then `python -m playwright install chromium` and `python scripts/test-map-playback.py`. To use installed Chrome, set `CHROME_CHANNEL=chrome`.
 
-The test uses synthetic weather and satellite responses in a fresh browser context. It checks both layouts, cache reuse, zooms 4–11, playback continuity, HTTP 429 fallback and layer teardown. Timings describe this fixture only.
+The test uses synthetic weather and satellite responses in a fresh browser context. It checks both layouts, cache reuse, zooms 4–11, playback continuity, HTTP 429 fallback and layer teardown. The radar check delays one scan beyond the playback interval and monitors the entire loop for gaps. The test also checks marker centering and air quality after loading cached weather. Timings describe this fixture only.
 
 ## Prerequisites
 
