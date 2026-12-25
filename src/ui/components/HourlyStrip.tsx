@@ -7,6 +7,8 @@ import { hourLabel, windDirToCompass } from "../../utils/format";
 import { Icon } from "./Icon";
 import { WeatherIcon } from "./WeatherIcon";
 
+type HourlyMode = "conditions" | "precip" | "wind";
+
 interface Props {
   weather: NormalizedWeather;
   surface: string;
@@ -18,26 +20,35 @@ export function HourlyStrip({ weather, surface }: Props) {
   const nowcast = useMemo(() => upcomingNowcast(weather, 8), [weather]);
   const showNowcast = nowcast.some((p) => p.precipProbability > 0);
 
+  const [mode, setMode] = useState<HourlyMode>("conditions");
+
   const sparklinePoints = useMemo(() => {
     if (hours.length < 2) return null;
-    const temps = hours.map((h) => h.temperature);
-    const min = Math.min(...temps);
-    const max = Math.max(...temps);
+    const vals = hours.map((h) =>
+      mode === "precip"
+        ? h.precipProbability
+        : mode === "wind"
+        ? h.windSpeed
+        : h.temperature
+    );
+    const min = mode === "precip" || mode === "wind" ? 0 : Math.min(...vals);
+    const max = mode === "precip" ? 100 : Math.max(...vals);
     const span = Math.max(1, max - min);
     const w = 100;
     const h = 32;
     return hours
-      .map((pt, i) => {
+      .map((_pt, i) => {
+        const v = vals[i] ?? min;
         const x = (i / (hours.length - 1)) * w;
-        const y = h - 4 - ((pt.temperature - min) / span) * (h - 8);
+        const y = h - 4 - ((v - min) / span) * (h - 8);
         return `${x.toFixed(2)},${y.toFixed(2)}`;
       })
       .join(" ");
-  }, [hours]);
+  }, [hours, mode]);
 
   const [isAtStart, setIsAtStart] = useState(true);
   const [isAtEnd, setIsAtEnd] = useState(false);
-  const [selectedHour, setSelectedHour] = useState<typeof hours[0] | null>(null);
+  const [selectedHour, setSelectedHour] = useState<(typeof hours)[0] | null>(null);
 
   const checkScroll = useCallback(() => {
     const track = trackRef.current;
@@ -68,6 +79,18 @@ export function HourlyStrip({ weather, surface }: Props) {
     };
   }, [firstHourKey, checkScroll]);
 
+  useEffect(() => {
+    if (!selectedHour) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSelectedHour(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedHour]);
+
   const scroll = (dir: "left" | "right") => {
     const track = trackRef.current;
     if (!track) return;
@@ -85,37 +108,77 @@ export function HourlyStrip({ weather, surface }: Props) {
           <div className="card-caption">
             <Icon name="clock" size={13} /> Hourly Forecast
           </div>
-          {hours.length > 0 && (
-            <div className="hourly-nav">
+          <div className="hourly-header-actions">
+            <div className="hourly-mode-toggle" role="tablist" aria-label="Hourly metric">
               <button
                 type="button"
-                className="hourly-nav-btn"
-                onClick={() => scroll("left")}
-                disabled={isAtStart}
-                aria-label="Scroll left"
+                role="tab"
+                aria-selected={mode === "conditions"}
+                className={mode === "conditions" ? "active" : ""}
+                onClick={() => setMode("conditions")}
               >
-                ‹
+                Conditions
               </button>
               <button
                 type="button"
-                className="hourly-nav-btn"
-                onClick={() => scroll("right")}
-                disabled={isAtEnd}
-                aria-label="Scroll right"
+                role="tab"
+                aria-selected={mode === "precip"}
+                className={mode === "precip" ? "active" : ""}
+                onClick={() => setMode("precip")}
               >
-                ›
+                Precip
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "wind"}
+                className={mode === "wind" ? "active" : ""}
+                onClick={() => setMode("wind")}
+              >
+                Wind
               </button>
             </div>
-          )}
+            {hours.length > 0 && (
+              <div className="hourly-nav">
+                <button
+                  type="button"
+                  className="hourly-nav-btn"
+                  onClick={() => scroll("left")}
+                  disabled={isAtStart}
+                  aria-label="Scroll left"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="hourly-nav-btn"
+                  onClick={() => scroll("right")}
+                  disabled={isAtEnd}
+                  aria-label="Scroll right"
+                >
+                  ›
+                </button>
+              </div>
+            )}
+          </div>
         </div>
         {sparklinePoints && (
           <div className="hourly-sparkline" aria-hidden="true">
             <svg viewBox="0 0 100 32" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="tempCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#7fc4ff" />
-                  <stop offset="50%" stopColor="#ffd75e" />
-                  <stop offset="100%" stopColor="#ff9f43" />
+                  <stop
+                    offset="0%"
+                    stopColor={mode === "precip" ? "#60a5fa" : mode === "wind" ? "#34d399" : "#7fc4ff"}
+                  />
+                  <stop
+                    offset="50%"
+                    stopColor={mode === "precip" ? "#38bdf8" : mode === "wind" ? "#38bdf8" : "#ffd75e"}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={mode === "precip" ? "#818cf8" : mode === "wind" ? "#a7f3d0" : "#ff9f43"}
+                  />
                 </linearGradient>
               </defs>
               <polyline
@@ -159,15 +222,42 @@ export function HourlyStrip({ weather, surface }: Props) {
                 <div
                   className="hour-cell hour-cell--interactive"
                   key={h.time}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedHour(h)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedHour(h);
+                    }
+                  }}
                 >
                   <span className="h-label">{hourLabel(h.time, i, weather.timezone)}</span>
-                  <span className="h-glyph">
-                    <WeatherIcon code={h.weatherCode} isDay={h.isDay} size={26} />
-                  </span>
-                  <span className="h-temp">{degrees(h.temperature)}</span>
-                  {h.precipProbability >= 20 && (
-                    <span className="h-pop">{h.precipProbability}%</span>
+                  {mode === "conditions" && (
+                    <>
+                      <span className="h-glyph">
+                        <WeatherIcon code={h.weatherCode} isDay={h.isDay} size={26} />
+                      </span>
+                      <span className="h-temp">{degrees(h.temperature)}</span>
+                      {h.precipProbability >= 20 && (
+                        <span className="h-pop">{h.precipProbability}%</span>
+                      )}
+                    </>
+                  )}
+                  {mode === "precip" && (
+                    <>
+                      <span className="h-glyph">
+                        <Icon name="droplet" size={18} />
+                      </span>
+                      <span className="h-temp">{h.precipProbability}%</span>
+                    </>
+                  )}
+                  {mode === "wind" && (
+                    <>
+                      <span className="h-wind-dir">{windDirToCompass(h.windDirection)}</span>
+                      <span className="h-temp">{Math.round(h.windSpeed)}</span>
+                      <span className="h-pop">{windUnit()}</span>
+                    </>
                   )}
                 </div>
               ))}
@@ -176,13 +266,27 @@ export function HourlyStrip({ weather, surface }: Props) {
         </div>
       </section>
 
-      {/* Hour Detail Bottom Sheet Popup */}
       {selectedHour && (
         <div className="sheet-overlay" onClick={() => setSelectedHour(null)}>
-          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
-            <div className="hour-detail-content">
-              <div className="hour-detail-top">
-                <div className="hour-detail-time">
+          <div
+            className="ios-modal ios-modal--compact fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hourly Forecast Details"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-modal-header">
+              <button
+                type="button"
+                className="ios-modal-close"
+                onClick={() => setSelectedHour(null)}
+                aria-label="Close"
+              >
+                ×
+              </button>
+              <div className="ios-modal-title">
+                <Icon name="clock" size={16} />
+                <span>
                   {new Date(selectedHour.time).toLocaleDateString(undefined, {
                     weekday: "long",
                     month: "short",
@@ -195,40 +299,58 @@ export function HourlyStrip({ weather, surface }: Props) {
                     minute: "2-digit",
                     timeZone: weather.timezone,
                   })}
-                </div>
-                <div className="hour-detail-temp-wrap">
-                  <span className="hour-detail-glyph">
-                    <WeatherIcon code={selectedHour.weatherCode} isDay={selectedHour.isDay} size={40} />
-                  </span>
-                  <span className="hour-detail-temp">{degrees(selectedHour.temperature)}</span>
-                </div>
-                <div className="hour-detail-cond">{labelFor(selectedHour.weatherCode)}</div>
+                </span>
+              </div>
+              <div className="ios-modal-spacer" />
+            </div>
+
+            <div className="ios-modal-scroll">
+              <div className="ios-modal-hero ios-modal-hero--center">
+                <WeatherIcon
+                  code={selectedHour.weatherCode}
+                  isDay={selectedHour.isDay}
+                  size={56}
+                />
+                <div className="ios-modal-value">{degrees(selectedHour.temperature)}</div>
+                <div className="ios-modal-sub">{labelFor(selectedHour.weatherCode)}</div>
               </div>
 
-              <div className="hour-detail-grid">
-                <div className="hour-detail-item">
-                  <span className="hour-detail-item-label">Feels Like</span>
-                  <span className="hour-detail-item-val">{degrees(selectedHour.apparentTemperature)}</span>
-                </div>
-                <div className="hour-detail-item">
-                  <span className="hour-detail-item-label">Precipitation</span>
-                  <span className="hour-detail-item-val">{selectedHour.precipProbability}%</span>
-                </div>
-                <div className="hour-detail-item">
-                  <span className="hour-detail-item-label">Humidity</span>
-                  <span className="hour-detail-item-val">{selectedHour.humidity}%</span>
-                </div>
-                <div className="hour-detail-item">
-                  <span className="hour-detail-item-label">Wind</span>
-                  <span className="hour-detail-item-val">
-                    {Math.round(selectedHour.windSpeed)} {windUnit()} {windDirToCompass(selectedHour.windDirection)}
-                  </span>
+              <div className="ios-modal-card">
+                <div className="ios-table">
+                  <div className="ios-table-row">
+                    <span className="ios-table-label">Feels Like</span>
+                    <span className="ios-table-val">{degrees(selectedHour.apparentTemperature)}</span>
+                  </div>
+                  <div className="ios-table-row">
+                    <span className="ios-table-label">Precipitation Chance</span>
+                    <span className="ios-table-val">{selectedHour.precipProbability}%</span>
+                  </div>
+                  <div className="ios-table-row">
+                    <span className="ios-table-label">Humidity</span>
+                    <span className="ios-table-val">{selectedHour.humidity}%</span>
+                  </div>
+                  <div className="ios-table-row">
+                    <span className="ios-table-label">Wind</span>
+                    <span className="ios-table-val">
+                      {Math.round(selectedHour.windSpeed)} {windUnit()}{" "}
+                      {windDirToCompass(selectedHour.windDirection)}
+                    </span>
+                  </div>
+                  {typeof selectedHour.dewPoint === "number" && (
+                    <div className="ios-table-row">
+                      <span className="ios-table-label">Dew Point</span>
+                      <span className="ios-table-val">{degrees(selectedHour.dewPoint)}</span>
+                    </div>
+                  )}
+                  {typeof selectedHour.cloudCover === "number" && (
+                    <div className="ios-table-row">
+                      <span className="ios-table-label">Cloud Cover</span>
+                      <span className="ios-table-val">{Math.round(selectedHour.cloudCover)}%</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-            <button className="close" onClick={() => setSelectedHour(null)}>
-              Close
-            </button>
           </div>
         </div>
       )}

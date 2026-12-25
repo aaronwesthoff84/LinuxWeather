@@ -1,6 +1,6 @@
 // ── UI LAYER: Settings sheet (iOS-style modal page) ──
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { displayCityName } from "../../data/types";
 import { glyphFor } from "../../data/weatherCodes";
 import { degrees } from "../../services/unitService";
@@ -38,6 +38,17 @@ export function SettingsSheet({ onClose }: Props) {
   const [coordName, setCoordName] = useState("");
   const [coordLat, setCoordLat] = useState("");
   const [coordLon, setCoordLon] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   return (
     <div className="sheet-overlay" onClick={onClose}>

@@ -10,6 +10,8 @@ interface Props {
   /** Optional iOS-style SVG visual widget inside the card */
   visual?: ReactNode;
   surface: string;
+  /** Optional click handler to open the detailed iOS-style modal */
+  onClick?: () => void;
 }
 
 export function DetailCard({
@@ -20,9 +22,28 @@ export function DetailCard({
   severity,
   visual,
   surface,
+  onClick,
 }: Props) {
+  const interactive = typeof onClick === "function";
   return (
-    <div className="card detail-card" style={{ backgroundColor: surface }}>
+    <div
+      className={`card detail-card ${interactive ? "detail-card--interactive" : ""}`}
+      style={{ backgroundColor: surface }}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? `Open ${caption} details` : undefined}
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="card-caption">
         <span className="card-caption-icon">{icon}</span> {caption}
       </div>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { NormalizedWeather } from "../../data/types";
 import type { AirQuality } from "../../services/airQualityService";
 import {
@@ -6,6 +7,7 @@ import {
   moonPhase,
 } from "../../services/astronomyService";
 import { DetailCard } from "./DetailCard";
+import { DetailModal, type DetailMetric } from "./DetailModal";
 import { Icon } from "./Icon";
 import {
   degrees,
@@ -261,6 +263,7 @@ function PressureGauge({ hPa }: { hPa: number }) {
 }
 
 export function DetailGrid({ weather, airQuality, surface }: Props) {
+  const [selectedMetric, setSelectedMetric] = useState<DetailMetric | null>(null);
   const { current, daily } = weather;
   const today = daily[0];
   const uv = today?.uvIndexMax ?? 0;
@@ -278,133 +281,155 @@ export function DetailGrid({ weather, airQuality, surface }: Props) {
       : "Feels warmer than actual";
 
   return (
-    <section className="detail-grid fade-in">
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="sun" size={13} />}
-        caption={t("detailUvIndex")}
-        value={Math.round(uv)}
-        sub={uvLabel(uv)}
-        severity={uv / 11}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="sunrise" size={13} />}
-        caption={t("detailSunrise")}
-        value={today ? clockTime(today.sunrise, weather.timezone) : "—"}
-        visual={
-          today ? (
-            <SunHorizonArc
-              sunrise={today.sunrise}
-              sunset={today.sunset}
-              nowMs={currentMs}
+    <>
+      <section className="detail-grid fade-in">
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="sun" size={13} />}
+          caption={t("detailUvIndex")}
+          value={Math.round(uv)}
+          sub={uvLabel(uv)}
+          severity={uv / 11}
+          onClick={() => setSelectedMetric("uv")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="sunrise" size={13} />}
+          caption={t("detailSunrise")}
+          value={today ? clockTime(today.sunrise, weather.timezone) : "—"}
+          visual={
+            today ? (
+              <SunHorizonArc
+                sunrise={today.sunrise}
+                sunset={today.sunset}
+                nowMs={currentMs}
+              />
+            ) : undefined
+          }
+          sub={
+            today
+              ? `Sunset ${clockTime(today.sunset, weather.timezone)} · ${formatDayLength(
+                  today.sunrise,
+                  today.sunset
+                )} · ${goldenHourText(today.sunset, weather.timezone)}`
+              : undefined
+          }
+          onClick={() => setSelectedMetric("sunrise")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="moon" size={13} />}
+          caption={t("detailMoonPhase")}
+          visual={<MoonDisc fraction={moon.fraction} />}
+          sub={`${moon.name} · ${moon.illumination}% lit`}
+          onClick={() => setSelectedMetric("moon")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="wind" size={13} />}
+          caption={t("detailWind")}
+          visual={
+            <WindCompass
+              speed={current.windSpeed}
+              direction={current.windDirection}
+              unit={windUnit()}
             />
-          ) : undefined
-        }
-        sub={
-          today
-            ? `Sunset ${clockTime(today.sunset, weather.timezone)} · ${formatDayLength(
-                today.sunrise,
-                today.sunset
-              )} · ${goldenHourText(today.sunset, weather.timezone)}`
-            : undefined
-        }
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="moon" size={13} />}
-        caption={t("detailMoonPhase")}
-        visual={<MoonDisc fraction={moon.fraction} />}
-        sub={`${moon.name} · ${moon.illumination}% lit`}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="wind" size={13} />}
-        caption={t("detailWind")}
-        visual={
-          <WindCompass
-            speed={current.windSpeed}
-            direction={current.windDirection}
-            unit={windUnit()}
-          />
-        }
-        sub={`${windDirToCompass(current.windDirection)}${
-          typeof gusts === "number" ? ` · Gusts ${Math.round(gusts)} ${windUnit()}` : ""
-        }`}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="gust" size={13} />}
-        caption={t("detailWindGusts")}
-        value={typeof gusts === "number" ? `${Math.round(gusts)}` : "—"}
-        sub={
-          typeof today?.windGustsMax === "number"
-            ? `${windUnit()} · Max ${Math.round(today.windGustsMax)}`
-            : windUnit()
-        }
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="droplet" size={13} />}
-        caption={t("detailPrecipitation")}
-        value={`${current.precipitation.toFixed(1)} mm`}
-        sub={`${today?.precipProbabilityMax ?? 0}% chance today`}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="thermometer" size={13} />}
-        caption={t("detailFeelsLike")}
-        value={degrees(current.feelsLike)}
-        sub={feelsSub}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="droplet" size={13} />}
-        caption={t("detailHumidity")}
-        value={`${Math.round(current.humidity)}%`}
-        sub={humidityNote(current.humidity)}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="eye" size={13} />}
-        caption={t("detailVisibility")}
-        value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
-        sub={hasVisibility ? visibilityNote(current.visibility!) : t("detailUnavailable")}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="cloud" size={13} />}
-        caption={t("detailCloudCover")}
-        value={typeof cloudCover === "number" ? `${Math.round(cloudCover)}%` : "—"}
-        sub={
-          typeof cloudCover === "number"
-            ? cloudCover >= 80
-              ? t("detailOvercast")
-              : cloudCover >= 40
-              ? t("detailPartlyCloudy")
-              : t("detailMostlyClear")
-            : t("detailUnavailable")
-        }
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="gauge" size={13} />}
-        caption={t("detailPressure")}
-        visual={<PressureGauge hPa={current.pressure} />}
-        sub={pressureLabel(current.pressure)}
-      />
-      <DetailCard
-        surface={surface}
-        icon={<Icon name="leaf" size={13} />}
-        caption={t("detailAirQuality")}
-        value={airQuality ? `${airQuality.usAqi}` : "—"}
-        sub={
-          airQuality
-            ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
-            : t("detailLoading")
-        }
-        severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
-      />
-    </section>
+          }
+          sub={`${windDirToCompass(current.windDirection)}${
+            typeof gusts === "number" ? ` · Gusts ${Math.round(gusts)} ${windUnit()}` : ""
+          }`}
+          onClick={() => setSelectedMetric("wind")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="gust" size={13} />}
+          caption={t("detailWindGusts")}
+          value={typeof gusts === "number" ? `${Math.round(gusts)}` : "—"}
+          sub={
+            typeof today?.windGustsMax === "number"
+              ? `${windUnit()} · Max ${Math.round(today.windGustsMax)}`
+              : windUnit()
+          }
+          onClick={() => setSelectedMetric("gusts")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="droplet" size={13} />}
+          caption={t("detailPrecipitation")}
+          value={`${current.precipitation.toFixed(1)} mm`}
+          sub={`${today?.precipProbabilityMax ?? 0}% chance today`}
+          onClick={() => setSelectedMetric("precipitation")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="thermometer" size={13} />}
+          caption={t("detailFeelsLike")}
+          value={degrees(current.feelsLike)}
+          sub={feelsSub}
+          onClick={() => setSelectedMetric("feelsLike")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="droplet" size={13} />}
+          caption={t("detailHumidity")}
+          value={`${Math.round(current.humidity)}%`}
+          sub={humidityNote(current.humidity)}
+          onClick={() => setSelectedMetric("humidity")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="eye" size={13} />}
+          caption={t("detailVisibility")}
+          value={hasVisibility ? formatVisibility(current.visibility!) : "—"}
+          sub={hasVisibility ? visibilityNote(current.visibility!) : t("detailUnavailable")}
+          onClick={() => setSelectedMetric("visibility")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="cloud" size={13} />}
+          caption={t("detailCloudCover")}
+          value={typeof cloudCover === "number" ? `${Math.round(cloudCover)}%` : "—"}
+          sub={
+            typeof cloudCover === "number"
+              ? cloudCover >= 80
+                ? t("detailOvercast")
+                : cloudCover >= 40
+                ? t("detailPartlyCloudy")
+                : t("detailMostlyClear")
+              : t("detailUnavailable")
+          }
+          onClick={() => setSelectedMetric("cloudCover")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="gauge" size={13} />}
+          caption={t("detailPressure")}
+          visual={<PressureGauge hPa={current.pressure} />}
+          sub={pressureLabel(current.pressure)}
+          onClick={() => setSelectedMetric("pressure")}
+        />
+        <DetailCard
+          surface={surface}
+          icon={<Icon name="leaf" size={13} />}
+          caption={t("detailAirQuality")}
+          value={airQuality ? `${airQuality.usAqi}` : "—"}
+          sub={
+            airQuality
+              ? `${airQuality.label} · US AQI · ${airQuality.dominantPollutant}`
+              : t("detailLoading")
+          }
+          severity={airQuality ? Math.min(1, airQuality.usAqi / 300) : undefined}
+          onClick={() => setSelectedMetric("airQuality")}
+        />
+      </section>
+      {selectedMetric && (
+        <DetailModal
+          metric={selectedMetric}
+          weather={weather}
+          airQuality={airQuality}
+          onClose={() => setSelectedMetric(null)}
+        />
+      )}
+    </>
   );
 }
