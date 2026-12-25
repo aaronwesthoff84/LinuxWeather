@@ -4,8 +4,6 @@ import { fetchRadarManifest } from "../data/rainViewerClient";
 
 /** A single radar frame ready to be added to a Leaflet TileLayer. */
 export interface RadarFrame {
-  /** NOAA nowCOAST viewport imagery with a known acquisition time. */
-  goes?: boolean;
   /** Unix milliseconds for display (Date label, etc.). */
   timestamp: number;
   /** Whether this frame is a forecast (nowcast) rather than observed past. */

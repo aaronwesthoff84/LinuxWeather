@@ -1,4 +1,3 @@
-import { getGoesBundle } from "../../services/goesService";
 import { recentScans } from "../../services/radarMotion";
 import { useRadarProjection } from "./useRadarProjection";
 import { START, END, STEP, closestFrame, nextOffset } from "../../services/mapTimeline";
@@ -109,7 +108,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
 
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:
-        'NOAA GOES · Open-Meteo · © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
+        'Open-Meteo · © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
       maxZoom: 11,
       minZoom: 4,
       className: "osm-base",
@@ -139,21 +138,13 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     () => (previous && latest ? { previous, latest } : undefined),
     [previous, latest]
   );
-  const frame = frames[index];
-  const observation = useMemo(
-    () => (frame?.goes ? { previous: frame, latest: frame } : undefined),
-    [frame]
+  const projection = useRadarProjection(
+    mapRef,
+    radarLayer === "precipitation" && offset > 0 && index < 0 ? scans : undefined,
+    target,
+    city.id
   );
-  const project =
-    offset > 0 &&
-    !frame &&
-    (radarLayer === "precipitation" || (radarLayer === "satellite" && latest?.goes));
-  const projection = useRadarProjection(mapRef, project ? scans : observation, target, city.id);
-  const model =
-    radarLayer === "satellite" &&
-    !projection.active &&
-    (!frame || frame.goes) &&
-    (!loading || frames.length > 0);
+  const model = radarLayer === "satellite" && index < 0 && (!loading || frames.length > 0);
   const fieldLayer = regional || model ? radarLayer : null;
   const region = useRegion(mapRef, fieldLayer, target, city);
   const point =
@@ -195,7 +186,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     };
   }, [city.id, city.latitude, city.longitude, city.name, reading]);
 
-  // 2. Fetch radar/satellite frames once on mount (and again every 5–10 minutes or when layer type changes).
+  // 2. Fetch radar/satellite frames once on mount (and again every 10 minutes or when layer type changes).
   useEffect(() => {
     if (regional) return;
     let active = true;
@@ -204,7 +195,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
         setLoading(true);
         const bundle =
           radarLayer === "satellite"
-            ? await getGoesBundle().catch(() => getSatelliteBundle({ size: 256 }))
+            ? await getSatelliteBundle({ size: 256 })
             : await getRadarBundle({ size: 256, color: 2 });
         if (active) setFrames(bundle.frames);
       } catch {
@@ -215,7 +206,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     };
 
     load();
-    const refresh = window.setInterval(load, (radarLayer === "satellite" ? 5 : 10) * 60000);
+    const refresh = window.setInterval(load, 10 * 60 * 1000);
     return () => {
       active = false;
       window.clearInterval(refresh);
@@ -224,10 +215,11 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
 
   // An opacity-zero Leaflet layer still fetches every tile on pan and zoom.
   // Keep just the displayed scan, and skip intermediate frames during fast drags.
+  const frame = frames[index];
   const [tileError, setTileError] = useState<RadarFrame>();
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !frame || frame.goes || regional) return;
+    if (!map || !frame || regional) return;
     const layer = L.tileLayer(frame.tileUrlTemplate, {
       opacity: ACTIVE_OPACITY,
       zIndex: 5,
@@ -250,9 +242,8 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     const timer = window.setTimeout(() => layer.addTo(map), isPlaying || !offset ? 0 : 150);
     return () => {
       window.clearTimeout(timer);
-      // Leaflet detaches its map listeners during the remove event.
-      layer.remove();
       layer.off();
+      layer.remove();
     };
   }, [frame, regional, radarLayer, city.id, isPlaying, offset]);
   const unavailable = radarLayer === "precipitation" && !frame && !projection.active && !loading;
@@ -293,11 +284,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
   );
   const label = clock.format(target);
   const source = projection.active
-    ? observation
-      ? "GOES IR"
-      : radarLayer === "satellite"
-        ? "Projected clouds"
-        : "Projected radar"
+    ? "Projected radar"
     : model
       ? "Cloud model"
       : unavailable
@@ -396,8 +383,8 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
       </div>
       {(frame || projection.active) && zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
         <div className="radar-notice">
-          {radarLayer === "satellite" ? "Satellite" : "Radar"} imagery is enlarged above zoom{" "}
-          {RAINVIEWER_MAX_NATIVE_ZOOM}.
+          Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier);
+          overlay is scaled.
         </div>
       )}
       <div className="radar-map-wrap">
@@ -412,7 +399,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
           </div>
         )}
         {frame && tileError === frame && (
-          <div className="radar-tile-warning">Some imagery is unavailable</div>
+          <div className="radar-tile-warning">Some radar tiles are unavailable</div>
         )}
         {fieldLayer && region.error && <div className="radar-error">{region.error}</div>}
       </div>
@@ -448,13 +435,11 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
         <span
           className="radar-time"
           title={
-            projection.active && project && scans
-              ? (radarLayer === "satellite"
-                  ? "Cloud motion estimated from GOES scans through "
-                  : "Motion estimated from radar through ") +
+            projection.active && scans
+              ? "Motion estimated from radar through " +
                 clock.format(scans.latest.timestamp) +
                 " · Does not predict new storms or changes in intensity"
-              : frame && !model && !singleSatellite
+              : frame
                 ? "Image time " + clock.format(frame.timestamp)
                 : undefined
           }

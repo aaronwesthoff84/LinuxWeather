@@ -1,4 +1,3 @@
-import { goesUrl } from "../../services/goesService";
 import { useEffect, useState, type RefObject } from "react";
 import L from "leaflet";
 import { coversRadarView, radarSourceZoom, type recentScans } from "../../services/radarMotion";
@@ -45,42 +44,19 @@ async function prepare(map: L.Map, pair: Pair, signal: AbortSignal) {
   const scale = map.getZoomScale(zoom, map.getZoom());
   const size = view.multiplyBy(scale).ceil().add([192, 192]);
   const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2)).round();
-  const read = async (frame: Pair["latest"]) => {
-    if (!frame.goes) return mosaic(frame.tileUrlTemplate, zoom, origin, size, signal);
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.src = goesUrl(frame.tileUrlTemplate, zoom, origin, size);
-    await img.decode();
-    signal.throwIfAborted();
-    const canvas = document.createElement("canvas");
-    canvas.width = size.x;
-    canvas.height = size.y;
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(img, 0, 0);
-    const image = ctx.getImageData(0, 0, size.x, size.y);
-    if (!image.data.some((value, i) => i % 4 === 3 && value > 0))
-      throw new Error("No satellite coverage");
-    return image;
-  };
-  if (pair.previous === pair.latest) {
-    const observed = await read(pair.latest);
-    return { pair, observed, origin, zoom, size };
-  }
-  const [older, image] = await Promise.all([read(pair.previous), read(pair.latest)]);
+  const [older, image] = await Promise.all([
+    mosaic(pair.previous.tileUrlTemplate, zoom, origin, size, signal),
+    mosaic(pair.latest.tileUrlTemplate, zoom, origin, size, signal),
+  ]);
   signal.throwIfAborted();
   const worker = new Worker(new URL("../../services/radar.worker.ts", import.meta.url), {
     type: "module",
   });
   signal.addEventListener("abort", () => worker.terminate(), { once: true });
-  worker.postMessage(
-    {
-      older,
-      image,
-      infrared: !!pair.latest.goes,
-      radius: Math.max(2, Math.round(24 * 2 ** (zoom - 7))),
-    },
-    [older.data.buffer, image.data.buffer]
-  );
+  worker.postMessage({ older, image, radius: Math.max(2, Math.round(24 * 2 ** (zoom - 7))) }, [
+    older.data.buffer,
+    image.data.buffer,
+  ]);
   return { pair, worker, zoom, origin, size };
 }
 
@@ -130,15 +106,14 @@ export function useRadarProjection(
           .then((value) => {
             if (!signal.aborted) {
               cached = value;
-              if (value.worker)
-                value.worker.onerror = () => {
-                  if (!signal.aborted) {
-                    cached = undefined;
-                    setResult(undefined);
-                    setFailed(pair);
-                    controller?.abort();
-                  }
-                };
+              value.worker.onerror = () => {
+                if (!signal.aborted) {
+                  cached = undefined;
+                  setResult(undefined);
+                  setFailed(pair);
+                  controller?.abort();
+                }
+              };
               setResult(value);
             }
           })
@@ -179,12 +154,7 @@ export function useRadarProjection(
       "px;height:" +
       size.y * scale +
       "px";
-    if (pair.latest.goes) canvas.style.filter = "contrast(1.55) brightness(.88)";
     L.DomUtil.setPosition(canvas, map.latLngToLayerPoint(map.unproject(origin, zoom)));
-    if (!worker) {
-      canvas.getContext("2d")!.putImageData(result.observed, 0, 0);
-      return () => canvas.remove();
-    }
     const ratio =
       (target - pair.latest.timestamp) / (pair.latest.timestamp - pair.previous.timestamp);
     const ctx = canvas.getContext("2d")!;

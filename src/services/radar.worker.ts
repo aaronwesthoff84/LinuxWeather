@@ -1,13 +1,13 @@
 import { estimateMotion, projectRadar } from "./radarMotion";
 
-type Setup = { infrared: boolean; older: ImageData; image: ImageData; radius: number };
+type Setup = { older: ImageData; image: ImageData; radius: number };
 let latest: ImageData;
 let motion: ReturnType<typeof estimateMotion>;
 
 self.onmessage = ({ data }: MessageEvent<Setup | number>) => {
   if (typeof data !== "number") {
     latest = data.image;
-    motion = estimateMotion(data.older, latest, data.radius, data.infrared);
+    motion = estimateMotion(data.older, latest, data.radius);
     return;
   }
   const pixels = projectRadar(latest, motion, data);

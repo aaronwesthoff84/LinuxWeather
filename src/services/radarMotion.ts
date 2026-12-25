@@ -10,16 +10,10 @@ export function recentScans(frames: RadarFrame[], now: number) {
 
 type Raster = Pick<ImageData, "width" | "height" | "data">;
 
-function signal(image: Raster, infrared: boolean) {
+function signal(image: Raster) {
   const pixels = new Uint8Array(image.width * image.height);
   const rgba = image.data;
   for (let i = 0; i < pixels.length; i++) {
-    if (infrared) {
-      // Cold, bright cloud tops carry more motion information than the grey surface.
-      const cold = Math.max(0, rgba[i * 4]! - 110);
-      pixels[i] = (Math.min(255, (cold * cold) / 65) * rgba[i * 4 + 3]!) / 255;
-      continue;
-    }
     // Preserve intensity changes even when adjacent echoes have identical opacity.
     pixels[i] =
       rgba[4 * i + 3]! * (0.45 + (0.35 * rgba[4 * i]!) / 255 + (0.2 * rgba[4 * i + 1]!) / 255);
@@ -28,10 +22,10 @@ function signal(image: Raster, infrared: boolean) {
 }
 
 // Match overlapping patches, then blend nearby motion estimates to avoid tile seams.
-export function estimateMotion(previous: Raster, latest: Raster, radius: number, infrared = false) {
+export function estimateMotion(previous: Raster, latest: Raster, radius: number) {
   const { width, height } = latest;
-  const a = signal(previous, infrared),
-    b = signal(latest, infrared);
+  const a = signal(previous),
+    b = signal(latest);
   const spacing = 80;
   const vectors = [];
   for (let y = 0; y < height + spacing; y += spacing) {
