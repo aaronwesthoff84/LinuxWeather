@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 
 interface Props {
   caption: string;
-  icon: string;
-  value: ReactNode;
+  icon: ReactNode;
+  value?: ReactNode;
   sub?: string;
   /** 0..1 severity position; renders a gradient bar + knob when provided */
   severity?: number;
+  /** Optional iOS-style SVG visual widget inside the card */
+  visual?: ReactNode;
   surface: string;
+  /** Optional click handler to open the detailed iOS-style modal */
+  onClick?: () => void;
 }
 
 export function DetailCard({
@@ -16,14 +20,35 @@ export function DetailCard({
   value,
   sub,
   severity,
+  visual,
   surface,
+  onClick,
 }: Props) {
+  const interactive = typeof onClick === "function";
   return (
-    <div className="card detail-card" style={{ background: surface }}>
+    <div
+      className={`card detail-card ${interactive ? "detail-card--interactive" : ""}`}
+      style={{ backgroundColor: surface }}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? `Open ${caption} details` : undefined}
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="card-caption">
-        <span>{icon}</span> {caption}
+        <span className="card-caption-icon">{icon}</span> {caption}
       </div>
-      <div className="value">{value}</div>
+      {value !== undefined && <div className="value">{value}</div>}
+      {visual && <div className="detail-visual">{visual}</div>}
       {severity !== undefined && (
         <div className="sev-bar">
           <span

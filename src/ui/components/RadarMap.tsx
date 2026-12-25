@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import type { City } from "../../data/types";
 import { getRadarBundle, getSatelliteBundle, type RadarFrame } from "../../services/radarService";
 import { useAppStore } from "../../store/useAppStore";
+import { Icon } from "./Icon";
 
 interface Props {
   city: City;
@@ -20,7 +21,7 @@ const RAINVIEWER_MAX_NATIVE_ZOOM = 7;
 export function RadarMap({ city, surface, paused = false }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layersRef = useRef<L.TileLayer[]>([]);
+  const layersRef = useRef<(L.TileLayer | null)[]>([]);
   const tickRef = useRef<number | null>(null);
 
   const radarLayer = useAppStore((s) => s.settings.radarLayer);
@@ -33,6 +34,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState(7);
+  const [isPlaying, setIsPlaying] = useState(true);
 
   // 1. Build / refresh the Leaflet map whenever the selected city changes.
   useEffect(() => {
@@ -69,7 +71,16 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       .addTo(map)
       .bindTooltip(city.name, { permanent: false, direction: "top" });
 
+    const ro =
+      typeof ResizeObserver !== "undefined" && containerRef.current
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    if (ro && containerRef.current) ro.observe(containerRef.current);
+
     return () => {
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       layersRef.current = [];
@@ -117,42 +128,52 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     };
   }, [radarLayer, city.id]);
 
-  // 3. Whenever frames change, rebuild the per-frame tile layers (hidden).
+  // 3. Whenever frames change, clear old tile layers and prepare lazy slots.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     for (const layer of layersRef.current) {
-      map.removeLayer(layer);
+      if (layer) map.removeLayer(layer);
     }
-    layersRef.current = [];
+    layersRef.current = frames.map(() => null);
+  }, [frames]);
 
-    for (const f of frames) {
+  // 4. Lazily mount the active frame (and 1 frame ahead) to avoid RainViewer 429 cutoffs.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || frames.length === 0) return;
+
+    const ensureLayer = (frameIdx: number) => {
+      const f = frames[frameIdx];
+      if (!f || layersRef.current[frameIdx]) return;
       const layer = L.tileLayer(f.tileUrlTemplate, {
         opacity: 0,
         zIndex: 5,
         maxNativeZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
         maxZoom: 11,
         minZoom: 4,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        keepBuffer: 16,
+        updateWhenIdle: true,
+        updateWhenZooming: false,
+        keepBuffer: 2,
       });
       layer.addTo(map);
-      layersRef.current.push(layer);
-    }
-  }, [frames]);
+      layersRef.current[frameIdx] = layer;
+    };
 
-  // 4. Show the active frame; hide everything else.
-  useEffect(() => {
+    ensureLayer(index);
+    if (frames.length > 1) {
+      ensureLayer((index + 1) % frames.length);
+    }
+
     layersRef.current.forEach((layer, i) => {
-      layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
+      if (layer) layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
     });
   }, [index, frames]);
 
-  // 5. Playback loop — respects the paused prop.
+  // 5. Playback loop — respects paused prop and local Play/Pause toggle.
   useEffect(() => {
-    if (paused || frames.length <= 1) return;
+    if (paused || !isPlaying || frames.length <= 1) return;
     tickRef.current = window.setInterval(() => {
       setIndex((i) => (i + 1) % frames.length);
     }, FRAME_INTERVAL_MS);
@@ -162,7 +183,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
         tickRef.current = null;
       }
     };
-  }, [paused, frames.length]);
+  }, [paused, isPlaying, frames.length]);
 
   // Handle Fullscreen resize
   const toggleFullscreen = () => {
@@ -175,18 +196,24 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   const currentFrame = frames[index];
   const label = useMemo(() => {
     if (!currentFrame) return "—";
+    if (radarLayer === "satellite" && frames.length === 1) {
+      return "Live GOES IR";
+    }
     const d = new Date(currentFrame.timestamp);
     const time = d.toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
     });
     return currentFrame.forecast ? `${time} (forecast)` : time;
-  }, [currentFrame]);
+  }, [currentFrame, radarLayer, frames.length]);
 
   const content = (
     <>
       <div className="card-header-bar">
-        <div className="card-caption">🛰️ {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}</div>
+        <div className="card-caption">
+          <Icon name="radar" size={13} />{" "}
+          {radarLayer === "satellite" ? "Satellite Infrared" : "Precipitation Radar"}
+        </div>
         <div className="radar-toggles">
           <button
             className={`radar-toggle-btn ${radarLayer === "precipitation" ? "active" : ""}`}
@@ -217,27 +244,34 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       )}
       <div className="radar-map-wrap">
         <div ref={containerRef} className="radar-map" />
-        {loading && <div className="radar-loading">Loading map…</div>}
+        {loading && frames.length === 0 && <div className="radar-loading">Loading map…</div>}
         {error && <div className="radar-error">{error}</div>}
       </div>
       <div className="radar-controls">
-        <button
-          className="radar-btn"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={frames.length <= 1}
-          aria-label="Previous frame"
-        >
-          ‹
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(0, frames.length - 1)}
-          value={index}
-          onChange={(e) => setIndex(Number(e.target.value))}
-          className="radar-scrub"
-          disabled={frames.length <= 1}
-        />
+        {frames.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="radar-btn"
+              onClick={() => setIsPlaying((p) => !p)}
+              aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
+              title={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? "❚❚" : "▶"}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={frames.length - 1}
+              value={index}
+              onChange={(e) => {
+                setIsPlaying(false);
+                setIndex(Number(e.target.value));
+              }}
+              className="radar-scrub"
+            />
+          </>
+        )}
         <span className="radar-time">{label}</span>
       </div>
     </>
@@ -252,7 +286,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
   }
 
   return (
-    <section className="card radar fade-in" style={{ background: surface }}>
+    <section className="card radar fade-in" style={{ backgroundColor: surface }}>
       {content}
     </section>
   );

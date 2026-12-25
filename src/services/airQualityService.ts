@@ -13,6 +13,8 @@ export interface AirQuality {
   pm10?: number;
   ozone?: number;
   no2?: number;
+  so2?: number;
+  co?: number;
 }
 
 export function aqiLabel(aqi: number): string {
@@ -58,6 +60,8 @@ export function normalizeAirQuality(
     pm10: c.pm10,
     ozone: c.ozone,
     no2: c.nitrogen_dioxide,
+    so2: c.sulphur_dioxide,
+    co: c.carbon_monoxide,
   };
 }
 

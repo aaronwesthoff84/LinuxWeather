@@ -17,11 +17,35 @@ describe("locationService", () => {
     expect(await searchCities("Nowhere")).toEqual([]);
   });
 
-  it("uses lightweight fetchTimezone when geolocation has no city name", async () => {
+  it("uses reverseGeocode for the real city name when geolocation omits name", async () => {
+    vi.spyOn(geolocationClient, "detectLocation").mockResolvedValue({
+      latitude: 36.37285,
+      longitude: -94.20882,
+    });
+    const revSpy = vi
+      .spyOn(geolocationClient, "reverseGeocode")
+      .mockResolvedValue({
+        name: "Bentonville",
+        region: "Arkansas",
+        country: "United States of America",
+      });
+    const tzSpy = vi.spyOn(openMeteoClient, "fetchTimezone");
+
+    const city = await detectCurrentCity();
+    expect(revSpy).toHaveBeenCalledOnce();
+    expect(tzSpy).not.toHaveBeenCalled();
+    expect(city.name).toBe("Bentonville");
+    expect(city.region).toBe("Arkansas");
+  });
+
+  it("falls back to fetchTimezone when reverseGeocode fails", async () => {
     vi.spyOn(geolocationClient, "detectLocation").mockResolvedValue({
       latitude: 41.88,
       longitude: -87.63,
     });
+    vi.spyOn(geolocationClient, "reverseGeocode").mockRejectedValue(
+      new Error("offline")
+    );
     const tzSpy = vi
       .spyOn(openMeteoClient, "fetchTimezone")
       .mockResolvedValue("America/New_York");
