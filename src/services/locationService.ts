@@ -1,7 +1,7 @@
 // ── SERVICE LAYER: city search / add / detect ──
 
 import { fetchTimezone, searchPlaces } from "../data/openMeteoClient";
-import { detectLocation } from "../data/geolocationClient";
+import { detectLocation, reverseGeocode } from "../data/geolocationClient";
 import type { City } from "../data/types";
 
 export async function searchCities(query: string): Promise<City[]> {
@@ -22,6 +22,19 @@ export async function searchCities(query: string): Promise<City[]> {
 export async function detectCurrentCity(): Promise<City> {
   const loc = await detectLocation();
   let name = loc.name;
+  let region = loc.region;
+  let country = loc.country;
+
+  if (!name) {
+    try {
+      const rev = await reverseGeocode(loc.latitude, loc.longitude);
+      name = rev.name;
+      region = region ?? rev.region;
+      country = country ?? rev.country;
+    } catch {
+      // Fall back to IANA timezone city segment below
+    }
+  }
 
   if (!name) {
     try {
@@ -35,7 +48,8 @@ export async function detectCurrentCity(): Promise<City> {
   return {
     id: "current-location",
     name: name ?? "Current Location",
-    country: loc.country,
+    region,
+    country,
     latitude: loc.latitude,
     longitude: loc.longitude,
     isCurrent: true,
