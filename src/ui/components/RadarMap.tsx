@@ -1,3 +1,5 @@
+import { getGoesBundle } from "../../services/goesService";
+import { useSatellite } from "./useSatellite";
 import { recentScans } from "../../services/radarMotion";
 import { useRadarProjection } from "./useRadarProjection";
 import { START, END, STEP, closestFrame, nextOffset } from "../../services/mapTimeline";
@@ -84,8 +86,8 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
   const [offset, setOffset] = useState(0);
   const target = now + offset * 60000;
   const [frames, setFrames] = useState<RadarFrame[]>([]);
-  const singleSatellite = radarLayer === "satellite" && frames.length === 1;
-  const index = singleSatellite && offset !== 0 ? -1 : closestFrame(frames, now, offset);
+  const untimedSatellite = radarLayer === "satellite" && !!frames[0]?.untimed;
+  const index = untimedSatellite ? (offset === 0 ? 0 : -1) : closestFrame(frames, now, offset);
   const regional = radarLayer !== "precipitation" && radarLayer !== "satellite";
   const [loading, setLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -108,7 +110,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
 
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:
-        'Open-Meteo · © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
+        'NOAA GOES · Open-Meteo · © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://rainviewer.com">RainViewer</a>',
       maxZoom: 11,
       minZoom: 4,
       className: "osm-base",
@@ -144,7 +146,22 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     target,
     city.id
   );
-  const model = radarLayer === "satellite" && index < 0 && (!loading || frames.length > 0);
+  const reduced = useAppStore((s) => s.settings.reducedMotion);
+  const satellite = useSatellite(
+    mapRef,
+    frames,
+    radarLayer === "satellite" && !!frames[0]?.goes,
+    now,
+    offset,
+    isPlaying && !paused,
+    reduced,
+    city.id
+  );
+  const model =
+    radarLayer === "satellite" &&
+    (satellite?.failed || (!satellite && (index < 0 || frames[index]?.goes))) &&
+    (!loading || frames.length > 0);
+
   const fieldLayer = regional || model ? radarLayer : null;
   const region = useRegion(mapRef, fieldLayer, target, city);
   const point =
@@ -186,18 +203,26 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     };
   }, [city.id, city.latitude, city.longitude, city.name, reading]);
 
-  // 2. Fetch radar/satellite frames once on mount (and again every 10 minutes or when layer type changes).
+  // Keep recent observations during a temporary catalog outage.
   useEffect(() => {
     if (regional) return;
     let active = true;
+    const controller = new AbortController();
+    let lastScan = 0;
     const load = async () => {
       try {
         setLoading(true);
         const bundle =
           radarLayer === "satellite"
-            ? await getSatelliteBundle({ size: 256 })
+            ? await getGoesBundle(controller.signal).catch((error) => {
+                if (!active || Date.now() - lastScan <= 20 * 60000) throw error;
+                return getSatelliteBundle({ size: 256 });
+              })
             : await getRadarBundle({ size: 256, color: 2 });
-        if (active) setFrames(bundle.frames);
+        if (active) {
+          if (bundle.frames[0]?.goes) lastScan = bundle.frames[bundle.defaultIndex]!.timestamp;
+          setFrames(bundle.frames);
+        }
       } catch {
         // Retain recent scans if a background refresh fails.
       } finally {
@@ -206,9 +231,10 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     };
 
     load();
-    const refresh = window.setInterval(load, 10 * 60 * 1000);
+    const refresh = window.setInterval(load, (radarLayer === "satellite" ? 5 : 10) * 60000);
     return () => {
       active = false;
+      controller.abort();
       window.clearInterval(refresh);
     };
   }, [radarLayer, regional, city.id]);
@@ -219,7 +245,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
   const [tileError, setTileError] = useState<RadarFrame>();
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !frame || regional) return;
+    if (!map || !frame || frame.goes || regional) return;
     const layer = L.tileLayer(frame.tileUrlTemplate, {
       opacity: ACTIVE_OPACITY,
       zIndex: 5,
@@ -242,16 +268,34 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     const timer = window.setTimeout(() => layer.addTo(map), isPlaying || !offset ? 0 : 150);
     return () => {
       window.clearTimeout(timer);
-      layer.off();
       layer.remove();
+      layer.off();
     };
   }, [frame, regional, radarLayer, city.id, isPlaying, offset]);
   const unavailable = radarLayer === "precipitation" && !frame && !projection.active && !loading;
   useEffect(() => {
-    if (paused || projection.loading || !isPlaying || (fieldLayer && region.loading)) return;
+    if (
+      paused ||
+      satellite?.waiting ||
+      (!regional && loading && !frames.length) ||
+      projection.loading ||
+      !isPlaying ||
+      (fieldLayer && region.loading)
+    )
+      return;
     const timer = window.setInterval(() => setOffset(nextOffset), FRAME_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [paused, projection.loading, isPlaying, fieldLayer, region.loading]);
+  }, [
+    paused,
+    satellite?.waiting,
+    regional,
+    loading,
+    frames.length,
+    projection.loading,
+    isPlaying,
+    fieldLayer,
+    region.loading,
+  ]);
 
   useEffect(() => {
     if (!isFullscreen && !menu) return;
@@ -282,26 +326,54 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
       }),
     [timezone]
   );
-  const label = clock.format(target);
-  const source = projection.active
-    ? "Projected radar"
+  const shown = satellite?.visible;
+  const label = clock.format(shown && !shown.previous ? shown.scan.timestamp : target);
+  const age = (time: number) => Math.max(0, Math.round((now - time) / 60000)) + " min ago";
+  const stale = !!frames[0]?.goes && now - frames[frames.length - 1]!.timestamp > 20 * 60000;
+  const details = shown
+    ? "NOAA GOES IR · " +
+      clock.format(shown.scan.timestamp) +
+      " (" +
+      age(shown.scan.timestamp) +
+      ")" +
+      (shown.previous
+        ? " · Motion estimated from " +
+          clock.format(shown.previous.timestamp) +
+          " and " +
+          clock.format(shown.scan.timestamp)
+        : "")
     : model
-      ? "Cloud model"
-      : unavailable
-        ? "Unavailable"
-        : frame?.forecast
-          ? "Nowcast"
-          : frame
-            ? singleSatellite
-              ? "Live GOES IR"
-              : radarLayer === "satellite"
-                ? "Satellite"
-                : "Radar"
-            : offset > 0
-              ? "Forecast"
-              : offset < 0
-                ? "Past"
-                : "Now";
+      ? "Open-Meteo cloud cover estimate · Satellite imagery unavailable"
+      : untimedSatellite
+        ? "GOES IR via IEM · Observation time unknown · Retrieved " +
+          clock.format(frames[0]!.timestamp)
+        : undefined;
+
+  const source = satellite?.waiting
+    ? "Buffering"
+    : shown
+      ? shown.previous
+        ? "Projected clouds"
+        : "GOES IR"
+      : projection.active
+        ? "Projected radar"
+        : model
+          ? "Cloud model"
+          : unavailable
+            ? "Unavailable"
+            : frame?.forecast
+              ? "Nowcast"
+              : frame
+                ? untimedSatellite
+                  ? "GOES · untimed"
+                  : radarLayer === "satellite"
+                    ? "Satellite"
+                    : "Radar"
+                : offset > 0
+                  ? "Forecast"
+                  : offset < 0
+                    ? "Past"
+                    : "Now";
   const seek = (minutes: number) => {
     setIsPlaying(false);
     setOffset(minutes);
@@ -381,16 +453,35 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
           {isFullscreen ? "×" : "Fullscreen"}
         </button>
       </div>
-      {(frame || projection.active) && zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
-        <div className="radar-notice">
-          Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier);
-          overlay is scaled.
-        </div>
-      )}
+      {radarLayer === "precipitation" &&
+        (frame || projection.active) &&
+        zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
+          <div className="radar-notice">
+            Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier);
+            overlay is scaled.
+          </div>
+        )}
       <div className="radar-map-wrap">
         <div ref={containerRef} className="radar-map" />
         {(isFullscreen || regional) && <Legend layer={radarLayer} />}
-        {(projection.loading || (fieldLayer ? region.loading : loading && frames.length === 0)) && (
+        {satellite && !model && (satellite.partial || satellite.enlarged) && (
+          <div className="radar-tile-warning">
+            {[
+              satellite.partial ? "Partial satellite coverage" : "",
+              satellite.enlarged ? "Enlarged imagery" : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        )}
+        {model && !region.error && (
+          <div className="radar-tile-warning">
+            {stale ? "Stale satellite scan" : "Satellite unavailable"} · Cloud cover estimate
+          </div>
+        )}
+        {((satellite?.waiting && !shown) ||
+          projection.loading ||
+          (fieldLayer ? region.loading : loading && frames.length === 0)) && (
           <div className="radar-loading">Loading map…</div>
         )}
         {unavailable && (
@@ -399,7 +490,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
           </div>
         )}
         {frame && tileError === frame && (
-          <div className="radar-tile-warning">Some radar tiles are unavailable</div>
+          <div className="radar-tile-warning">Some imagery is unavailable</div>
         )}
         {fieldLayer && region.error && <div className="radar-error">{region.error}</div>}
       </div>
@@ -435,13 +526,14 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
         <span
           className="radar-time"
           title={
-            projection.active && scans
+            details ??
+            (projection.active && scans
               ? "Motion estimated from radar through " +
                 clock.format(scans.latest.timestamp) +
                 " · Does not predict new storms or changes in intensity"
               : frame
                 ? "Image time " + clock.format(frame.timestamp)
-                : undefined
+                : undefined)
           }
         >
           <small>{source}</small>

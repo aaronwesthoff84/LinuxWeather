@@ -1,6 +1,7 @@
 import { useMapClock, useRegion } from "./useRegion";
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import type { City } from "../../data/types";
 
 interface Props {

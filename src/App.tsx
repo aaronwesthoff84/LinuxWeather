@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "./store/useAppStore";
 import { detectCurrentCity } from "./services/locationService";
@@ -11,7 +11,6 @@ import { DailyForecast } from "./ui/components/DailyForecast";
 import { DetailGrid } from "./ui/components/DetailGrid";
 import { CitySearch } from "./ui/components/CitySearch";
 import { CityTabs } from "./ui/components/CityTabs";
-import { RadarMap } from "./ui/components/RadarMap";
 import { SettingsSheet } from "./ui/components/SettingsSheet";
 import { AnimatedBackground } from "./ui/components/AnimatedBackground";
 import { AlertBanner } from "./ui/components/AlertBanner";
@@ -22,6 +21,10 @@ import { useToastStore } from "./store/useToastStore";
 import { SkeletonDashboard } from "./ui/components/SkeletonDashboard";
 import { Icon } from "./ui/components/Icon";
 import { t } from "./ui/strings";
+
+const RadarMap = lazy(() =>
+  import("./ui/components/RadarMap").then(({ RadarMap }) => ({ default: RadarMap }))
+);
 
 // Declare global properties on window for Tauri tray callbacks
 declare global {
@@ -279,7 +282,9 @@ export default function App() {
                   <DailyForecast weather={entry.data} surface={surface} mode={mode} />
                   {settings.showRadar && (
                     <ErrorBoundary scope="Radar Map" compact>
-                      <RadarMap city={selectedCity} timezone={entry.data.timezone} surface={surface} temperature={entry.data.current.temperature} />
+                      <Suspense fallback={<section className="card radar" role="status">Loading map…</section>}>
+                        <RadarMap city={selectedCity} timezone={entry.data.timezone} surface={surface} temperature={entry.data.current.temperature} />
+                      </Suspense>
                     </ErrorBoundary>
                   )}
                 </div>

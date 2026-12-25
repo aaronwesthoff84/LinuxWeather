@@ -38,6 +38,7 @@ describe("radarService", () => {
 
     const bundle = await getSatelliteBundle();
     expect(bundle.frames).toHaveLength(1);
+    expect(bundle.frames[0]?.untimed).toBe(true);
     expect(bundle.defaultIndex).toBe(0);
     expect(bundle.frames[0]?.forecast).toBe(false);
     expect(bundle.frames[0]?.tileUrlTemplate).toContain("mesonet.agron.iastate.edu");

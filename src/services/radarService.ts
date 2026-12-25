@@ -4,6 +4,10 @@ import { fetchRadarManifest } from "../data/rainViewerClient";
 
 /** A single radar frame ready to be added to a Leaflet TileLayer. */
 export interface RadarFrame {
+  /** NOAA nowCOAST viewport imagery with a known acquisition time. */
+  goes?: boolean;
+  /** Timestamp records retrieval only for this untimed provider. */
+  untimed?: boolean;
   /** Unix milliseconds for display (Date label, etc.). */
   timestamp: number;
   /** Whether this frame is a forecast (nowcast) rather than observed past. */
@@ -78,13 +82,14 @@ export async function getSatelliteBundle(
   options: RadarOptions = {}
 ): Promise<RadarBundle> {
   const o = { ...DEFAULTS, color: 0, ...options };
-  const manifest = await fetchRadarManifest();
+  const manifest = await fetchRadarManifest().catch(() => null);
 
-  if (!manifest.satellite?.infrared || manifest.satellite.infrared.length === 0) {
+  if (!manifest?.satellite?.infrared || manifest.satellite.infrared.length === 0) {
     return {
       frames: [
         {
           timestamp: Date.now(),
+          untimed: true,
           forecast: false,
           tileUrlTemplate: IEM_GOES_IR_URL,
         },
