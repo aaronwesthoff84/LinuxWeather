@@ -21,7 +21,7 @@ const RAINVIEWER_MAX_NATIVE_ZOOM = 7;
 export function RadarMap({ city, surface, paused = false }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layersRef = useRef<L.TileLayer[]>([]);
+  const layersRef = useRef<(L.TileLayer | null)[]>([]);
   const tickRef = useRef<number | null>(null);
 
   const radarLayer = useAppStore((s) => s.settings.radarLayer);
@@ -128,36 +128,46 @@ export function RadarMap({ city, surface, paused = false }: Props) {
     };
   }, [radarLayer, city.id]);
 
-  // 3. Whenever frames change, rebuild the per-frame tile layers (hidden).
+  // 3. Whenever frames change, clear old tile layers and prepare lazy slots.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     for (const layer of layersRef.current) {
-      map.removeLayer(layer);
+      if (layer) map.removeLayer(layer);
     }
-    layersRef.current = [];
+    layersRef.current = frames.map(() => null);
+  }, [frames]);
 
-    for (const f of frames) {
+  // 4. Lazily mount the active frame (and 1 frame ahead) to avoid RainViewer 429 cutoffs.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || frames.length === 0) return;
+
+    const ensureLayer = (frameIdx: number) => {
+      const f = frames[frameIdx];
+      if (!f || layersRef.current[frameIdx]) return;
       const layer = L.tileLayer(f.tileUrlTemplate, {
         opacity: 0,
         zIndex: 5,
         maxNativeZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
         maxZoom: 11,
         minZoom: 4,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        keepBuffer: 16,
+        updateWhenIdle: true,
+        updateWhenZooming: false,
+        keepBuffer: 2,
       });
       layer.addTo(map);
-      layersRef.current.push(layer);
-    }
-  }, [frames]);
+      layersRef.current[frameIdx] = layer;
+    };
 
-  // 4. Show the active frame; hide everything else.
-  useEffect(() => {
+    ensureLayer(index);
+    if (frames.length > 1) {
+      ensureLayer((index + 1) % frames.length);
+    }
+
     layersRef.current.forEach((layer, i) => {
-      layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
+      if (layer) layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
     });
   }, [index, frames]);
 
