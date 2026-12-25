@@ -229,28 +229,30 @@ export function RadarMap({ city, surface, paused = false }: Props) {
         {error && <div className="radar-error">{error}</div>}
       </div>
       <div className="radar-controls">
-        <button
-          type="button"
-          className="radar-btn"
-          onClick={() => setIsPlaying((p) => !p)}
-          disabled={frames.length <= 1}
-          aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
-          title={isPlaying ? "Pause" : "Play"}
-        >
-          {isPlaying ? "❚❚" : "▶"}
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(0, frames.length - 1)}
-          value={index}
-          onChange={(e) => {
-            setIsPlaying(false);
-            setIndex(Number(e.target.value));
-          }}
-          className="radar-scrub"
-          disabled={frames.length <= 1}
-        />
+        {frames.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="radar-btn"
+              onClick={() => setIsPlaying((p) => !p)}
+              aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
+              title={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? "❚❚" : "▶"}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={frames.length - 1}
+              value={index}
+              onChange={(e) => {
+                setIsPlaying(false);
+                setIndex(Number(e.target.value));
+              }}
+              className="radar-scrub"
+            />
+          </>
+        )}
         <span className="radar-time">{label}</span>
       </div>
     </>

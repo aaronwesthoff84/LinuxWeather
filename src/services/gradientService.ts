@@ -22,16 +22,16 @@ const DAY: Record<ConditionBucket, Omit<Scene, "bucket" | "isDay">> = {
     surface: "rgba(24, 68, 128, 0.22)",
   },
   cloudy: {
-    gradient: ["#4e5f72", "#67798c", "#445364"],
+    gradient: ["#3a6ea5", "#5a8ec0", "#89b0d4"],
     particle: "none",
     accent: "#e6edf5",
-    surface: "rgba(38, 52, 68, 0.25)",
+    surface: "rgba(32, 62, 98, 0.24)",
   },
   fog: {
-    gradient: ["#677582", "#8894a0", "#5d6a76"],
+    gradient: ["#4e5f72", "#67798c", "#445364"],
     particle: "none",
     accent: "#eef1f4",
-    surface: "rgba(44, 56, 68, 0.26)",
+    surface: "rgba(38, 52, 68, 0.25)",
   },
   rain: {
     gradient: ["#2c3b4e", "#435568", "#586b7e"],

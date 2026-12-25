@@ -179,10 +179,10 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
 
     if (bucket === "cloudy") {
       pal1 = isDay
-        ? { lit: [232, 238, 246], shadow: [66, 78, 94], coverage: 0.34, softness: 0.42, alpha: 0.92 }
+        ? { lit: [250, 253, 255], shadow: [78, 98, 124], coverage: 0.43, softness: 0.32, alpha: 0.94 }
         : { lit: [108, 122, 146], shadow: [20, 28, 42], coverage: 0.36, softness: 0.44, alpha: 0.9 };
       pal2 = isDay
-        ? { lit: [244, 248, 252], shadow: [86, 100, 118], coverage: 0.44, softness: 0.4, alpha: 0.72 }
+        ? { lit: [255, 255, 255], shadow: [108, 126, 150], coverage: 0.5, softness: 0.28, alpha: 0.8 }
         : { lit: [128, 144, 170], shadow: [28, 38, 56], coverage: 0.46, softness: 0.4, alpha: 0.68 };
     } else if (bucket === "rain") {
       pal1 = isDay
@@ -203,10 +203,10 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
         : { lit: [146, 166, 192], shadow: [36, 52, 74], coverage: 0.5, softness: 0.38, alpha: 0.54 };
     } else if (bucket === "fog") {
       pal1 = isDay
-        ? { lit: [228, 234, 240], shadow: [114, 126, 138], coverage: 0.32, softness: 0.48, alpha: 0.78 }
+        ? { lit: [232, 238, 246], shadow: [66, 78, 94], coverage: 0.34, softness: 0.42, alpha: 0.92 }
         : { lit: [108, 118, 132], shadow: [30, 38, 48], coverage: 0.34, softness: 0.48, alpha: 0.76 };
       pal2 = isDay
-        ? { lit: [240, 244, 248], shadow: [142, 152, 162], coverage: 0.44, softness: 0.44, alpha: 0.58 }
+        ? { lit: [244, 248, 252], shadow: [86, 100, 118], coverage: 0.44, softness: 0.4, alpha: 0.72 }
         : { lit: [126, 138, 152], shadow: [38, 48, 60], coverage: 0.46, softness: 0.44, alpha: 0.54 };
     } else if (isDay) {
       // Clear day delicate high-altitude cirrus wisps
