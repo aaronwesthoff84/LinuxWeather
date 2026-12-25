@@ -39,12 +39,7 @@ function drawField(map: L.Map, field: Field, time: number, motion: boolean) {
     if (!point) continue;
     const rgb = colors[Math.max(0, Math.min(540, Math.round(point.value) + 40))]!;
     img.data.set(rgb, i * 4);
-    img.data[i * 4 + 3] =
-      layer === "satellite"
-        ? point.value * 2.55
-        : layer === "precipitation"
-          ? Math.min(255, point.value * 600)
-          : 255;
+    img.data[i * 4 + 3] = layer === "satellite" ? point.value * 2.55 : 255;
   }
   ctx.putImageData(img, 0, 0);
   const stop = layer === "wind" ? windParticles(pane, position, size, grid, motion) : null;

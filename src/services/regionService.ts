@@ -1,6 +1,6 @@
 import { fetchWithTimeout } from "../data/fetchWithTimeout";
 
-export type RegionLayer = "temperature" | "wind" | "airQuality" | "precipitation" | "satellite";
+export type RegionLayer = "temperature" | "wind" | "airQuality" | "satellite";
 export const SIDE = 7;
 export interface Sample {
   value: number;
@@ -16,13 +16,6 @@ export interface RegionData {
 }
 type Stop = [number, string];
 export const scales: Record<RegionLayer, Stop[]> = {
-  precipitation: [
-    [0, "#388fff"],
-    [2, "#52db89"],
-    [8, "#ffd53e"],
-    [20, "#eb4f62"],
-    [50, "#edbcff"],
-  ],
   satellite: [
     [0, "#8396b2"],
     [100, "#ffffff"],
@@ -73,9 +66,7 @@ export async function loadRegion(
   const params = new URLSearchParams({
     latitude: points.map((p) => p.lat.toFixed(4)).join(","),
     longitude: points.map((p) => p.lng.toFixed(4)).join(","),
-    hourly: air
-      ? "us_aqi"
-      : "temperature_2m,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation",
+    hourly: air ? "us_aqi" : "temperature_2m,wind_speed_10m,wind_direction_10m,cloud_cover",
     past_hours: "3",
     forecast_hours: "4",
     timeformat: "unixtime",
@@ -118,7 +109,7 @@ export function sampleFrame(data: RegionData, layer: RegionLayer, index: number)
       temperature: "temperature_2m",
       wind: "wind_speed_10m",
       airQuality: "us_aqi",
-      precipitation: "precipitation",
+
       satellite: "cloud_cover",
     }[layer];
     const value = hourly[key]?.[index];
@@ -131,8 +122,7 @@ export function sampleFrame(data: RegionData, layer: RegionLayer, index: number)
 }
 
 export function sampleAtTime(data: RegionData, layer: RegionLayer, time: number) {
-  // Hourly precipitation totals represent the preceding hour. Center each on its interval.
-  const target = layer === "precipitation" ? time + 1800000 : time;
+  const target = time;
   const end = data.times.findIndex((t) => t >= target);
   if (end < 0 || target < data.times[0]!) return [];
   const right = sampleFrame(data, layer, end);

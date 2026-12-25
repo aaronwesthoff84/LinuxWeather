@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { estimateMotion, projectRadar, recentScans } from "./radarMotion";
+import {
+  coversRadarView,
+  radarSourceZoom,
+  estimateMotion,
+  projectRadar,
+  recentScans,
+} from "./radarMotion";
 
 describe("projected radar", () => {
   it("selects two fresh observations and rejects stale or forecast data", () => {
@@ -27,5 +33,20 @@ describe("projected radar", () => {
       Array.from(projected.slice((72 * 320 + x) * 4, (72 * 320 + x + 1) * 4));
     expect(pixel(268)).toEqual([251, 201, 41, 230]);
     expect(pixel(248)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("radar projection cache", () => {
+  it("keeps native detail on a full HD screen and caps giant canvases", () => {
+    expect(radarSourceZoom(7, 1920, 1080)).toBe(7);
+    expect(radarSourceZoom(7, 3840, 2160)).toBe(6);
+  });
+  it("reuses a scan only while it covers the viewport at the requested resolution", () => {
+    const size = { x: 1392, y: 992 },
+      center = { x: 696, y: 496 };
+    for (let z = 7; z <= 11; z++) expect(coversRadarView(7, z, 1200, 800, center, size)).toBe(true);
+    expect(coversRadarView(7, 6, 1200, 800, center, size)).toBe(false);
+    expect(coversRadarView(7, 7, 1200, 800, { x: 800, y: 496 }, size)).toBe(false);
+    expect(coversRadarView(6, 7, 1200, 800, center, size)).toBe(false);
   });
 });

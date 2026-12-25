@@ -76,7 +76,6 @@ const RAINVIEWER_MAX_NATIVE_ZOOM = 7;
 export function RadarMap({ city, timezone, temperature, surface, paused = false }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layersRef = useRef<(L.TileLayer | null)[]>([]);
   const radarLayer = useAppStore((s) => s.settings.radarLayer);
   const updateSettings = useAppStore((s) => s.updateSettings);
 
@@ -131,30 +130,30 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
       ro?.disconnect();
       map.remove();
       mapRef.current = null;
-      layersRef.current = [];
     };
   }, [city.id, city.latitude, city.longitude, city.name]);
 
-  const scans = useMemo(() => recentScans(frames, now), [frames, now]);
+  const { previous, latest } = recentScans(frames, now) ?? {};
+  const scans = useMemo(
+    () => (previous && latest ? { previous, latest } : undefined),
+    [previous, latest]
+  );
   const projection = useRadarProjection(
     mapRef,
     radarLayer === "precipitation" && offset > 0 && index < 0 ? scans : undefined,
     target,
     city.id
   );
-  const model =
-    !projection.active && !regional && index < 0 && (!loading || frames.length > 0 || offset > 0);
+  const model = radarLayer === "satellite" && index < 0 && (!loading || frames.length > 0);
   const fieldLayer = regional || model ? radarLayer : null;
   const region = useRegion(mapRef, fieldLayer, target, city);
   const point =
     region.field && fieldLayer
-      ? sampleAtTime(region.field.data, radarLayer, target)[SIDE * SIDE]
+      ? sampleAtTime(region.field.data, fieldLayer, target)[SIDE * SIDE]
       : null;
   const reading =
     model && point
-      ? radarLayer === "satellite"
-        ? Math.round(point.value) + "%<small>cloud</small>"
-        : (point.value / 25.4).toFixed(2) + "<small>in/h</small>"
+      ? Math.round(point.value) + "%<small>cloud</small>"
       : !regional && offset !== 0
         ? ""
         : !regional
@@ -200,8 +199,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
             : await getRadarBundle({ size: 256, color: 2 });
         if (active) setFrames(bundle.frames);
       } catch {
-        // Use the model if the imagery service is unavailable.
-        if (active) setFrames([]);
+        // Retain recent scans if a background refresh fails.
       } finally {
         if (active) setLoading(false);
       }
@@ -215,49 +213,40 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     };
   }, [radarLayer, regional, city.id]);
 
-  // 3. Whenever frames change, clear old tile layers and prepare lazy slots.
+  // An opacity-zero Leaflet layer still fetches every tile on pan and zoom.
+  // Keep just the displayed scan, and skip intermediate frames during fast drags.
+  const frame = frames[index];
+  const [tileError, setTileError] = useState<RadarFrame>();
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
-
-    for (const layer of layersRef.current) {
-      if (layer) map.removeLayer(layer);
-    }
-    layersRef.current = frames.map(() => null);
-  }, [frames, regional, radarLayer]);
-
-  // 4. Lazily mount the active frame (and 1 frame ahead) to avoid RainViewer 429 cutoffs.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (regional || !map || frames.length === 0) return;
-
-    const ensureLayer = (frameIdx: number) => {
-      const f = frames[frameIdx];
-      if (!f || layersRef.current[frameIdx]) return;
-      const layer = L.tileLayer(f.tileUrlTemplate, {
-        opacity: 0,
-        zIndex: 5,
-        maxNativeZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
-        maxZoom: 11,
-        minZoom: 4,
-        updateWhenIdle: true,
-        updateWhenZooming: false,
-        keepBuffer: 2,
-      });
-      layer.addTo(map);
-      layersRef.current[frameIdx] = layer;
-    };
-
-    if (index >= 0) ensureLayer(index);
-    if (index >= 0 && index + 1 < frames.length) {
-      ensureLayer(index + 1);
-    }
-
-    layersRef.current.forEach((layer, i) => {
-      if (layer) layer.setOpacity(i === index ? ACTIVE_OPACITY : 0);
+    if (!map || !frame || regional) return;
+    const layer = L.tileLayer(frame.tileUrlTemplate, {
+      opacity: ACTIVE_OPACITY,
+      zIndex: 5,
+      maxNativeZoom: RAINVIEWER_MAX_NATIVE_ZOOM,
+      maxZoom: 11,
+      minZoom: 4,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 1,
+      crossOrigin: radarLayer === "precipitation" ? "anonymous" : false,
     });
-  }, [index, frames, regional, radarLayer]);
-
+    let failed = false;
+    layer.on("loading", () => {
+      failed = false;
+    });
+    layer.on("tileerror", () => {
+      failed = true;
+    });
+    layer.on("load", () => setTileError(failed ? frame : undefined));
+    const timer = window.setTimeout(() => layer.addTo(map), isPlaying || !offset ? 0 : 150);
+    return () => {
+      window.clearTimeout(timer);
+      layer.off();
+      layer.remove();
+    };
+  }, [frame, regional, radarLayer, city.id, isPlaying, offset]);
+  const unavailable = radarLayer === "precipitation" && !frame && !projection.active && !loading;
   useEffect(() => {
     if (paused || projection.loading || !isPlaying || (fieldLayer && region.loading)) return;
     const timer = window.setInterval(() => setOffset(nextOffset), FRAME_INTERVAL_MS);
@@ -293,27 +282,26 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
       }),
     [timezone]
   );
-  const frame = frames[index];
   const label = clock.format(target);
   const source = projection.active
     ? "Projected radar"
     : model
-      ? radarLayer === "satellite"
-        ? "Cloud model"
-        : "Rain model"
-      : frame?.forecast
-        ? "Nowcast"
-        : frame
-          ? singleSatellite
-            ? "Live GOES IR"
-            : radarLayer === "satellite"
-              ? "Satellite"
-              : "Radar"
-          : offset > 0
-            ? "Forecast"
-            : offset < 0
-              ? "Past"
-              : "Now";
+      ? "Cloud model"
+      : unavailable
+        ? "Unavailable"
+        : frame?.forecast
+          ? "Nowcast"
+          : frame
+            ? singleSatellite
+              ? "Live GOES IR"
+              : radarLayer === "satellite"
+                ? "Satellite"
+                : "Radar"
+            : offset > 0
+              ? "Forecast"
+              : offset < 0
+                ? "Past"
+                : "Now";
   const seek = (minutes: number) => {
     setIsPlaying(false);
     setOffset(minutes);
@@ -393,7 +381,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
           {isFullscreen ? "×" : "Fullscreen"}
         </button>
       </div>
-      {frame && zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
+      {(frame || projection.active) && zoom > RAINVIEWER_MAX_NATIVE_ZOOM && (
         <div className="radar-notice">
           Radar resolution is capped at zoom {RAINVIEWER_MAX_NATIVE_ZOOM} (RainViewer free tier);
           overlay is scaled.
@@ -404,6 +392,14 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
         {(isFullscreen || regional) && <Legend layer={radarLayer} />}
         {(projection.loading || (fieldLayer ? region.loading : loading && frames.length === 0)) && (
           <div className="radar-loading">Loading map…</div>
+        )}
+        {unavailable && (
+          <div className="radar-error">
+            Radar unavailable for this time. Try another time or zoom level.
+          </div>
+        )}
+        {frame && tileError === frame && (
+          <div className="radar-tile-warning">Some radar tiles are unavailable</div>
         )}
         {fieldLayer && region.error && <div className="radar-error">{region.error}</div>}
       </div>

@@ -32,7 +32,6 @@ describe("map timeline", () => {
             temperature_2m: [24, 30],
             wind_speed_10m: [10, 10],
             wind_direction_10m: [350, 10],
-            precipitation: [2, 4],
           },
         },
       ],
@@ -40,7 +39,6 @@ describe("map timeline", () => {
     expect(sampleAtTime(data, "temperature", -1800000)[0]?.value).toBe(27);
     expect(sampleAtTime(data, "wind", -1800000)[0]?.u).toBeCloseTo(0);
     expect(sampleAtTime(data, "wind", -1800000)[0]?.v).toBeGreaterThan(9);
-    expect(sampleAtTime(data, "precipitation", -1800000)[0]?.value).toBe(4);
     expect(sampleAtTime(data, "temperature", 1)).toEqual([]);
   });
 });

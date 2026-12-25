@@ -133,3 +133,24 @@ export function projectRadar(
   }
   return out;
 }
+
+// Match historical detail at common desktop sizes. Bound memory on larger displays.
+export function radarSourceZoom(zoom: number, width: number, height: number) {
+  const limit = Math.floor(Math.log2(2048 / Math.max(1, width, height)));
+  return Math.max(0, Math.min(7, zoom, zoom + limit));
+}
+
+export function coversRadarView(
+  sourceZoom: number,
+  zoom: number,
+  width: number,
+  height: number,
+  center: { x: number; y: number },
+  size: { x: number; y: number }
+) {
+  if (sourceZoom !== radarSourceZoom(zoom, width, height)) return false;
+  const scale = 2 ** (sourceZoom - zoom);
+  const dx = (width * scale) / 2,
+    dy = (height * scale) / 2;
+  return center.x >= dx && center.y >= dy && center.x + dx <= size.x && center.y + dy <= size.y;
+}

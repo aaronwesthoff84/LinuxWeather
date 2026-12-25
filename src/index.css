@@ -2801,3 +2801,5 @@ body.reduced-motion *::after {
 }
 .map-ticks button::before { content:""; position:absolute; bottom:100%; left:50%; height:6px; width:1px; background:white; }
 .map-ticks button:hover { text-decoration:underline; }
+
+.radar-tile-warning { position:absolute; z-index:1001; bottom:24px; left:50%; transform:translateX(-50%); padding:5px 12px; background:#152136dc; border-radius:16px; font-size:12px; pointer-events:none; }
