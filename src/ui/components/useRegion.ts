@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState, useRef, type RefObject } from "react";
 import L from "leaflet";
 import {
   interpolate,
@@ -16,7 +16,15 @@ import { useAppStore } from "../../store/useAppStore";
 type Field = { layer: RegionLayer; data: RegionData; origin: L.Point; size: L.Point; zoom: number };
 type State = { field?: Field; error?: string; loading: boolean };
 
-function drawField(map: L.Map, field: Field, time: number, motion: boolean) {
+const temperatures = palette("temperature", 10);
+type LastFrame = { field: Field; time: number; image: ImageData };
+function drawField(
+  map: L.Map,
+  field: Field,
+  time: number,
+  motion: boolean,
+  history: { current: LastFrame | undefined }
+) {
   const { origin, size, layer, zoom } = field;
   const grid = sampleAtTime(field.data, layer, time);
   const pane = map.getPanes().overlayPane;
@@ -29,7 +37,8 @@ function drawField(map: L.Map, field: Field, time: number, motion: boolean) {
   canvas.style.height = size.y + "px";
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(canvas.width, canvas.height);
-  const colors = palette(layer);
+  const colors = layer === "temperature" ? temperatures : palette(layer);
+  const precision = layer === "temperature" ? 10 : 1;
   for (let i = 0; i < canvas.width * canvas.height; i++) {
     const point = interpolate(
       grid,
@@ -37,13 +46,35 @@ function drawField(map: L.Map, field: Field, time: number, motion: boolean) {
       Math.floor(i / canvas.width) / (canvas.height - 1)
     );
     if (!point) continue;
-    const rgb = colors[Math.max(0, Math.min(540, Math.round(point.value) + 40))]!;
+    const rgb =
+      colors[Math.max(0, Math.min(colors.length - 1, Math.round((point.value + 40) * precision)))]!;
     img.data.set(rgb, i * 4);
     img.data[i * 4 + 3] = layer === "satellite" ? point.value * 2.55 : 255;
   }
-  ctx.putImageData(img, 0, 0);
+  const last = history.current;
+  history.current = layer === "temperature" ? { field, time, image: img } : undefined;
+  let animation = 0;
+  if (
+    motion &&
+    layer === "temperature" &&
+    last?.field === field &&
+    time > last.time &&
+    time - last.time <= 600000
+  ) {
+    const start = performance.now();
+    const blended = ctx.createImageData(img.width, img.height);
+    const update = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 850));
+      for (let i = 0; i < img.data.length; i++)
+        blended.data[i] = last.image.data[i]! * (1 - t) + img.data[i]! * t;
+      ctx.putImageData(blended, 0, 0);
+      if (t < 1) animation = requestAnimationFrame(update);
+    };
+    update(start);
+  } else ctx.putImageData(img, 0, 0);
   const stop = layer === "wind" ? windParticles(pane, position, size, grid, motion) : null;
   return () => {
+    cancelAnimationFrame(animation);
     canvas.remove();
     stop?.();
   };
@@ -180,6 +211,7 @@ export function useRegion(
       controller?.abort();
     };
   }, [mapRef, layer, city.id, city.latitude, city.longitude, city.name]);
+  const history = useRef<LastFrame | undefined>(undefined);
   const field = layer && state.field?.layer === layer ? state.field : undefined;
   useEffect(() => {
     const map = mapRef.current;
@@ -188,7 +220,7 @@ export function useRegion(
     let clear: (() => void) | undefined;
     const update = () => {
       clear?.();
-      clear = drawField(map, field, time, !reduced && !prefers.matches);
+      clear = drawField(map, field, time, !reduced && !prefers.matches, history);
     };
     update();
     prefers.addEventListener("change", update);

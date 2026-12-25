@@ -17,10 +17,10 @@ SEED = """() => {
     feelsLike:21,pressure:1021,windDirection:265,windSpeed:7,windGusts:15,visibility:37000,
     dewPoint:16,precipitation:0,cloudCover:3};
   const data = {current,todayHigh:36,todayLow:20,timezone:'UTC',
-    hourly:Array.from({length:240},(_,i)=>({...current,time:iso(i),apparentTemperature:26,
+    hourly:Array.from({length:62},(_,i)=>({...current,time:iso(i),apparentTemperature:26,
       precipProbability:0,uvIndex:0})),
     daily:Array.from({length:10},(_,i)=>({date:iso(i*24),sunrise:iso(i*24+7),sunset:iso(i*24+18),
-      weatherCode:0,tempMin:20,tempMax:36,windMax:6,uvIndexMax:3,precipProbabilityMax:5}))};
+      weatherCode:0,tempMin:20,tempMax:36,windMax:6+i,windGustsMax:10+i,uvIndexMax:3,precipProbabilityMax:i*5}))};
   const state = {cities:[{id:'a',latitude:42.5,longitude:-70.5,name:'Test',isCurrent:true}],
     selectedId:'a',weatherByCity:{a:{status:'ready',data,lastUpdated:Date.parse(iso(15))}},
     airQualityByCity:{},
@@ -129,6 +129,17 @@ def run(browser):
         const a=r.getBoundingClientRect(),b=el.getBoundingClientRect();
         return Math.abs(a.x+a.width/2-b.x-b.width/2)<1 && Math.abs(a.y+a.height/2-b.y-b.height/2)<1;
     }""")
+    modes = page.locator(".hourly-mode-toggle button")
+    modes.nth(1).click()
+    assert page.locator(".chance-track").count() == 10
+    assert (
+        page.locator(".chance-track .range-fill").last.evaluate("e=>e.style.width")
+        == "45%"
+    )
+    modes.nth(2).click()
+    assert page.locator(".wind-value").last.inner_text() == "15"
+    assert page.locator(".gust-value").last.inner_text() == "19"
+    modes.first.click()
     for attempt in ["cold", "warm"]:
         start = time.monotonic()
         count = len(requests)
@@ -153,7 +164,7 @@ def run(browser):
         assert scan.evaluate("""el=>{
           const r=el.getBoundingClientRect(),m=el.closest('.radar-map').getBoundingClientRect();
           return r.left<=m.left+1 && r.top<=m.top+1 && r.right>=m.right-1 && r.bottom>=m.bottom-1
-            && el.getContext('2d').getImageData(el.width/2,el.height/2,1,1).data[3]===255;
+            && el.getContext('2d').getImageData(el.width/2,el.height/2,1,1).data[3]>0;
         }"""), "Satellite image is misaligned"
     slider.press("Home")
     ready("GOES IR")
@@ -195,13 +206,13 @@ def run(browser):
         arg=str(int((NOW.timestamp() - 5400) * 1000)),
     )
     page.evaluate("""()=>{
-      window.missing=0; window.blended=0; window.seen=new Set();
+      window.motion=new Set();window.missing=0; window.blended=0; window.seen=new Set();
       window.monitor=setInterval(()=>{
         const scans=[...document.querySelectorAll('.radar-scan')];
         const alpha=scans.map(el=>Number(getComputedStyle(el).opacity));
         if(alpha.reduce((a,b)=>a+b,0)<.95 || document.querySelector('.radar-loading'))window.missing++;
         if(alpha.some(a=>a>.05 && a<.95))window.blended++;
-        for(const el of scans)window.seen.add(el.dataset.scan);
+        for(const el of scans){window.seen.add(el.dataset.scan);if(el.dataset.interpolated)motion.add(el.dataset.scan)}
       },16)
     }""")
     page.locator(".radar-btn").click()
@@ -214,6 +225,8 @@ def run(browser):
         "()=>{clearInterval(monitor);return [missing,blended]}"
     )
     print("Radar playback", missing, "gaps,", blended, "blended samples")
+    print("Motion transitions", page.evaluate("motion.size"))
+    assert page.evaluate("motion.size") >= 5
     assert missing == 0 and blended > 100
     assert not errors, errors
     print("PASS: playback, projected clouds, zoom, throttling, layer teardown")

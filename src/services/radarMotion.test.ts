@@ -1,3 +1,4 @@
+import { historyMotion } from "./radarHistory";
 import { describe, it, expect } from "vitest";
 import {
   coversRadarView,
@@ -28,6 +29,13 @@ describe("projected radar", () => {
     const latest = raster(244);
     const vectors = estimateMotion(raster(236), latest, 12);
     expect(vectors.length).toBeGreaterThan(0);
+    const between = historyMotion(raster(236), latest, 12);
+    const midpoint = between!(0.5);
+    // At halfway the echo should have moved four pixels, without ghosts at the edges.
+    expect(midpoint[(72 * 320 + 238) * 4 + 3]).toBe(0);
+    expect(midpoint[(72 * 320 + 241) * 4 + 3]).toBe(230);
+    expect(midpoint[(72 * 320 + 257) * 4 + 3]).toBe(0);
+    expect(historyMotion(latest, latest, 12)).toBeUndefined();
     const projected = projectRadar(latest, vectors, 2);
     const pixel = (x: number) =>
       Array.from(projected.slice((72 * 320 + x) * 4, (72 * 320 + x + 1) * 4));

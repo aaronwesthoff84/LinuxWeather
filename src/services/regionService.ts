@@ -158,13 +158,13 @@ export function interpolate(grid: (Sample | null)[], x: number, y: number): Samp
   return { value: mix("value"), u: mix("u"), v: mix("v") };
 }
 
-export function palette(layer: RegionLayer) {
+export function palette(layer: RegionLayer, precision = 1) {
   const stops = scales[layer].map(([n, hex]) => ({
     n,
     rgb: [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   }));
-  return Array.from({ length: 541 }, (_, i) => {
-    const value = i - 40;
+  return Array.from({ length: 540 * precision + 1 }, (_, i) => {
+    const value = i / precision - 40;
     const j = stops.findIndex((s) => s.n >= value);
     if (j < 0) return stops[stops.length - 1]!.rgb;
     if (j === 0) return stops[0]!.rgb;

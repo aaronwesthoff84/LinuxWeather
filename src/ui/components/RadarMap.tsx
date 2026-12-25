@@ -173,14 +173,14 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
               ? `${Math.round(point.value)}<small>AQI</small>`
               : radarLayer === "wind"
                 ? `<small>${windDirToCompass((Math.atan2(-point.u, point.v) * 180) / Math.PI + 360)}</small>${Math.round(point.value)}<small>mph</small>`
-                : `${Math.round(point.value)}°`;
+                : `${point.value.toFixed(1)}°`;
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const marker = L.marker([city.latitude, city.longitude], {
       icon: L.divIcon({
         className: "map-reading",
-        iconSize: reading ? [50, 50] : [14, 14],
+        iconSize: reading ? (radarLayer === "temperature" ? [64, 64] : [50, 50]) : [14, 14],
         html: reading,
       }),
     })
@@ -193,7 +193,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
     return () => {
       marker.remove();
     };
-  }, [city.id, city.latitude, city.longitude, city.name, reading]);
+  }, [city.id, city.latitude, city.longitude, city.name, reading, radarLayer]);
 
   // Keep recent observations during a temporary catalog outage.
   useEffect(() => {
@@ -446,7 +446,7 @@ export function RadarMap({ city, timezone, temperature, surface, paused = false 
             overlay is scaled.
           </div>
         )}
-      <div className="radar-map-wrap">
+      <div className="radar-map-wrap" data-layer={radarLayer}>
         <div ref={containerRef} className="radar-map" />
         {(isFullscreen || regional) && <Legend layer={radarLayer} />}
         {satellite && !model && (satellite.partial || satellite.enlarged) && (

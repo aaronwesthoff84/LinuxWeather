@@ -28,7 +28,13 @@ function signal(image: Raster, infrared: boolean) {
 }
 
 // Match overlapping patches, then blend nearby motion estimates to avoid tile seams.
-export function estimateMotion(previous: Raster, latest: Raster, radius: number, infrared = false) {
+export function estimateMotion(
+  previous: Raster,
+  latest: Raster,
+  radius: number,
+  infrared = false,
+  stagger = false
+) {
   const { width, height } = latest;
   const a = signal(previous, infrared),
     b = signal(latest, infrared);
@@ -48,7 +54,11 @@ export function estimateMotion(previous: Raster, latest: Raster, radius: number,
           i < Math.min(width - radius, x + spacing);
           i += 4
         ) {
-          const k = j * width + i;
+          // Sample all four subpixel phases across each patch. A regular
+          // stride can underestimate historical movement by up to three pixels.
+          const sx = stagger ? Math.min(width - radius - 1, i + ((j >> 2) & 3)) : i;
+          const sy = stagger ? Math.min(height - radius - 1, j + ((i >> 2) & 3)) : j;
+          const k = sy * width + sx;
           indices.push(k);
           energy += b[k]! ** 2;
         }

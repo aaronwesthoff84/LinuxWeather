@@ -71,8 +71,8 @@ async function readImage(frame: RadarFrame, view: View, signal: AbortSignal) {
   }
 }
 
-// A view owns one motion worker. One foreground step or one look-ahead step
-// may be in flight, each requiring at most two independent observations.
+// Load scans sequentially even when buffering two historical steps. Forecast
+// generation can require two source images for its first motion estimate.
 function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => void) {
   const pane = L.DomUtil.create(
     "div",
@@ -89,7 +89,83 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
   let version = 0,
     timer = 0,
     fade = 0;
+  const transitionMs = 850;
+  type Tween = { worker: Worker; from: string; to: string; ready: boolean };
+  let prepared: Tween | undefined;
+  let finishMotion: (() => void) | undefined;
+  function prepareHistory(from: Step, to: Step, older: ImageData, newer: ImageData) {
+    const delta = to.scan.timestamp - from.scan.timestamp;
+    if (
+      !radar ||
+      !animate ||
+      from.previous ||
+      to.previous ||
+      from.scan.forecast ||
+      to.scan.forecast ||
+      delta <= 0 ||
+      delta > 15 * 60000 ||
+      visible?.key !== from.key ||
+      prepared?.to === to.key
+    )
+      return;
+    prepared?.worker.terminate();
+    const worker = new Worker(new URL("../../services/history.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const tween = { worker, from: from.key, to: to.key, ready: false };
+    prepared = tween;
+    worker.onmessage = ({ data }) => {
+      tween.ready = data.ready;
+    };
+    worker.postMessage({
+      older,
+      newer,
+      radius: Math.max(2, Math.round(12 * 2 ** (view.zoom - 7))),
+    });
+  }
+  function playHistory(
+    tween: Tween,
+    canvas: HTMLCanvasElement,
+    old: HTMLCanvasElement,
+    image: ImageData
+  ) {
+    const start = performance.now(),
+      ctx = canvas.getContext("2d")!;
+    let raf = 0;
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      tween.worker.terminate();
+      ctx.putImageData(image, 0, 0);
+      finishMotion = undefined;
+    };
+    finishMotion = finish;
+    const tick = () => {
+      const t = (performance.now() - start) / transitionMs;
+      if (t >= 1) {
+        finish();
+        return;
+      }
+      tween.worker.postMessage(t);
+    };
+    tween.worker.onmessage = ({ data }) => {
+      if (!data.pixels || canvas !== active) return;
+      if (performance.now() - start >= transitionMs) {
+        finish();
+        return;
+      }
+      canvas.getAnimations().forEach((a) => a.cancel());
+      ctx.putImageData(new ImageData(data.pixels, canvas.width, canvas.height), 0, 0);
+      old.remove();
+      canvas.dataset.interpolated = "true";
+      raf = requestAnimationFrame(tick);
+    };
+    tween.worker.onerror = finish;
+    tick();
+  }
   const clear = () => {
+    prepared?.worker.terminate();
+    prepared = undefined;
+    finishMotion?.();
     job?.controller.abort();
     job = undefined;
     worker?.terminate();
@@ -178,17 +254,40 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
     canvas.style.height = view.size.y * scale + "px";
     L.DomUtil.setPosition(canvas, map.latLngToLayerPoint(map.unproject(view.origin, view.zoom)));
   }
+  // Keep the infrared samples untouched for motion estimation. For display,
+  // map colder returns to brighter, more opaque clouds over the colored basemap.
+  function cloudDisplay(image: ImageData) {
+    const out = new ImageData(image.width, image.height);
+    for (let i = 0; i < out.data.length; i += 4) {
+      const t = Math.min(1, Math.max(0, (image.data[i]! - 100) / 112));
+      out.data[i] = 100 + 155 * t;
+      out.data[i + 1] = 171 + 84 * t;
+      out.data[i + 2] = 235 + 20 * t;
+      out.data[i + 3] = image.data[i + 3]! * (0.06 + 0.94 * t);
+    }
+    return out;
+  }
   function paint(image: ImageData, step: Step, animate: boolean) {
     if (visible?.key === step.key && active) {
+      if (!animate) {
+        retiring?.remove();
+        active.getAnimations().forEach((animation) => animation.cancel());
+      }
       position(active);
       return;
     }
+    finishMotion?.();
+    const tween = prepared;
+    prepared = undefined;
+    const interpolate =
+      animate && tween?.ready && tween.from === visible?.key && tween.to === step.key;
+    if (!interpolate) tween?.worker.terminate();
     const canvas = document.createElement("canvas");
     canvas.className = radar ? "radar-scan" : "satellite-scan";
     canvas.width = image.width;
     canvas.height = image.height;
     canvas.dataset.scan = step.key;
-    canvas.getContext("2d")!.putImageData(image, 0, 0);
+    canvas.getContext("2d")!.putImageData(radar ? image : cloudDisplay(image), 0, 0);
     position(canvas);
     window.clearTimeout(fade);
     retiring?.remove();
@@ -200,17 +299,22 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
       // Rain tiles have transparent pixels. Blend both premultiplied frames
       // in an isolated pane so fading echoes don't disappear at the last tick.
       const options: KeyframeAnimationOptions = {
-        duration: 850,
+        duration: transitionMs,
         easing: "linear",
         fill: "forwards",
       };
-      if (radar) retiring.animate([{ opacity: 1 }, { opacity: 0 }], options);
+      retiring.animate([{ opacity: 1 }, { opacity: 0 }], options);
       canvas.animate([{ opacity: 0 }, { opacity: 1 }], options);
-      fade = window.setTimeout(() => retiring?.remove(), 860);
+      if (interpolate && tween) playHistory(tween, canvas, retiring, image);
+      fade = window.setTimeout(() => {
+        finishMotion?.();
+        retiring?.remove();
+      }, transitionMs + 10);
     } else retiring?.remove();
   }
   let current: Step | undefined,
     next: Step | undefined,
+    following: Step | undefined,
     animate = false;
   function render() {
     const token = ++version;
@@ -253,7 +357,20 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
       }
       paint(image, step, animate);
       report({ key: step.key, visible, waiting: false, partial, enlarged });
-      if (next && !cache.get(next.key)) void load(next).catch(() => {});
+      const ahead = next;
+      if (ahead) {
+        const cached = cache.get(ahead.key);
+        const prepare = (newer: ImageData) => {
+          if (token !== version) return;
+          prepareHistory(step, ahead, image, newer);
+          if (following && !cache.get(following.key)) void load(following).catch(() => {});
+        };
+        if (cached) prepare(cached);
+        else
+          void load(ahead)
+            .then(prepare)
+            .catch(() => {});
+      }
     };
     const hit = cache.get(step.key);
     if (hit) {
@@ -277,10 +394,16 @@ function createRenderer(map: L.Map, radar: boolean, report: (status: Status) => 
   }
   map.on("moveend resize", render);
   return {
-    show(step: Step | undefined, ahead: Step | undefined, transition: boolean) {
+    show(step: Step | undefined, ahead: Step | undefined, transition: boolean, extra?: Step) {
       current = step;
       next = ahead;
+      following = extra;
       animate = transition;
+      if (!transition) {
+        prepared?.worker.terminate();
+        prepared = undefined;
+        finishMotion?.();
+      }
       if (!ahead && job && job.key !== step?.key) job.controller.abort();
       render();
     },
@@ -320,7 +443,10 @@ export function useMapPlayback(
     renderer.current?.show(
       stepFor(frames, now, offset),
       playing ? stepFor(frames, now, nextOffset(offset)) : undefined,
-      playing && !reduced && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      playing && !reduced && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      playing && mode === "radar" && offset <= -20
+        ? radarStep(frames, now, nextOffset(nextOffset(offset)))
+        : undefined
     );
   }, [frames, now, offset, playing, reduced, stepFor, mode, city]);
   const step = mode ? stepFor(frames, now, offset) : undefined;
