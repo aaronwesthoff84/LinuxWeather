@@ -281,19 +281,19 @@ export default function App() {
                 onRefresh={() => void loadWeather(selectedCity.id, true)}
               />
               {isWideScreen ? (
-                <div className="forecast-grid">
-                  <div className="forecast-col">
-                    <HourlyStrip weather={entry.data} surface={surface} />
-                    <DailyForecast weather={entry.data} surface={surface} />
-                  </div>
-                  <div className="forecast-col">
-                    {settings.showRadar && (
+                <div className="forecast-col">
+                  <HourlyStrip weather={entry.data} surface={surface} />
+                  {settings.showRadar ? (
+                    <div className="forecast-split">
+                      <DailyForecast weather={entry.data} surface={surface} />
                       <ErrorBoundary scope="Radar Map" compact>
                         <RadarMap city={selectedCity} surface={surface} />
                       </ErrorBoundary>
-                    )}
-                    <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
-                  </div>
+                    </div>
+                  ) : (
+                    <DailyForecast weather={entry.data} surface={surface} />
+                  )}
+                  <DetailGrid weather={entry.data} airQuality={airQuality} surface={surface} />
                 </div>
               ) : (
                 <div className="forecast-col">

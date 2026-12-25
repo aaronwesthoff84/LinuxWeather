@@ -71,7 +71,16 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       .addTo(map)
       .bindTooltip(city.name, { permanent: false, direction: "top" });
 
+    const ro =
+      typeof ResizeObserver !== "undefined" && containerRef.current
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    if (ro && containerRef.current) ro.observe(containerRef.current);
+
     return () => {
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       layersRef.current = [];
