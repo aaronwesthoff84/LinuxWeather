@@ -142,6 +142,60 @@ function buildCloudLayer(
   return off;
 }
 
+interface LightningBolt {
+  main: Array<[number, number]>;
+  branches: Array<Array<[number, number]>>;
+  originX: number;
+}
+
+function buildBolt(startX: number, startY: number, endY: number): LightningBolt {
+  const segments = 11;
+  const dy = (endY - startY) / segments;
+  const main: Array<[number, number]> = [[startX, startY]];
+  let x = startX;
+  let y = startY;
+
+  for (let i = 1; i <= segments; i++) {
+    x += (Math.random() - 0.5) * 44;
+    y += dy * (0.85 + Math.random() * 0.3);
+    main.push([x, y]);
+  }
+
+  const branches: Array<Array<[number, number]>> = [];
+  const branchCount = Math.random() > 0.4 ? 2 : 1;
+  for (let b = 0; b < branchCount; b++) {
+    const startIdx = 2 + Math.floor(Math.random() * Math.max(1, segments - 5));
+    const anchor = main[startIdx];
+    if (!anchor) continue;
+    const pts: Array<[number, number]> = [[anchor[0], anchor[1]]];
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    let bx = anchor[0];
+    let by = anchor[1];
+    const steps = 3 + Math.floor(Math.random() * 2);
+    for (let s = 1; s <= steps; s++) {
+      bx += dir * (12 + Math.random() * 20);
+      by += dy * (0.7 + Math.random() * 0.5);
+      pts.push([bx, by]);
+    }
+    branches.push(pts);
+  }
+
+  return { main, branches, originX: startX };
+}
+
+function drawPolyline(ctx: CanvasRenderingContext2D, pts: Array<[number, number]>) {
+  if (pts.length < 2) return;
+  const first = pts[0];
+  if (!first) return;
+  ctx.beginPath();
+  ctx.moveTo(first[0], first[1]);
+  for (let i = 1; i < pts.length; i++) {
+    const pt = pts[i];
+    if (pt) ctx.lineTo(pt[0], pt[1]);
+  }
+  ctx.stroke();
+}
+
 export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number>(0);
@@ -248,6 +302,7 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
     let offset2 = w * 0.35;
     let lightningAlpha = 0;
     let nextLightning = 180 + Math.floor(Math.random() * 240);
+    let activeBolt: LightningBolt | null = null;
 
     const drawTiled = (img: HTMLCanvasElement, ox: number, y: number, drawH: number) => {
       const tileW = Math.max(w, 1280);
@@ -340,18 +395,24 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
         if (!reducedMotion) offset2 += bucket === "thunder" ? 0.52 : 0.24;
       }
 
-      // Subtle lightning sheet flash for thunderstorms
+      // Subtle lightning sheet flash + branching bolt for thunderstorms
       if (bucket === "thunder" && !reducedMotion) {
         if (frame >= nextLightning) {
           lightningAlpha = 0.24 + Math.random() * 0.16;
           nextLightning = frame + 200 + Math.floor(Math.random() * 320);
+          activeBolt = buildBolt(
+            w * (0.2 + Math.random() * 0.6),
+            h * 0.04,
+            h * (0.48 + Math.random() * 0.22)
+          );
         }
         if (lightningAlpha > 0.01) {
+          const flashX = activeBolt ? activeBolt.originX : w * 0.5;
           const flash = ctx.createRadialGradient(
-            w * (0.25 + (frame % 3) * 0.22),
+            flashX,
             h * 0.12,
             10,
-            w * 0.5,
+            flashX,
             h * 0.22,
             Math.max(w, h) * 0.72
           );
@@ -359,7 +420,35 @@ export function AnimatedBackground({ scene, reducedMotion = false }: Props) {
           flash.addColorStop(1, "rgba(180, 205, 255, 0)");
           ctx.fillStyle = flash;
           ctx.fillRect(0, 0, w, h);
+
+          if (activeBolt) {
+            const boltA = Math.min(1, lightningAlpha * 3.1);
+            ctx.save();
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            // Outer blue-white bloom
+            ctx.strokeStyle = `rgba(145, 195, 255, ${(boltA * 0.34).toFixed(3)})`;
+            ctx.lineWidth = 7;
+            drawPolyline(ctx, activeBolt.main);
+            ctx.lineWidth = 4;
+            for (const br of activeBolt.branches) drawPolyline(ctx, br);
+            // Mid pale cyan glow
+            ctx.strokeStyle = `rgba(210, 232, 255, ${(boltA * 0.68).toFixed(3)})`;
+            ctx.lineWidth = 2.8;
+            drawPolyline(ctx, activeBolt.main);
+            ctx.lineWidth = 1.6;
+            for (const br of activeBolt.branches) drawPolyline(ctx, br);
+            // Crisp white core
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(boltA * 0.95).toFixed(3)})`;
+            ctx.lineWidth = 1.3;
+            drawPolyline(ctx, activeBolt.main);
+            ctx.lineWidth = 0.85;
+            for (const br of activeBolt.branches) drawPolyline(ctx, br);
+            ctx.restore();
+          }
+
           lightningAlpha *= 0.84;
+          if (lightningAlpha <= 0.01) activeBolt = null;
         }
       }
 

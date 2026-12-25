@@ -416,10 +416,10 @@ body {
   text-align: center;
 }
 .radar-controls {
-  display: grid;
-  grid-template-columns: 36px 1fr auto;
+  display: flex;
   align-items: center;
   gap: 12px;
+  height: 50px;
   padding: 0 16px 14px;
 }
 .radar-btn {
@@ -440,6 +440,7 @@ body {
 .radar-btn:active { transform: scale(0.94); }
 .radar-btn:disabled { opacity: 0.4; cursor: default; }
 .radar-scrub {
+  flex: 1;
   width: 100%;
   appearance: none;
   background: transparent;
@@ -474,6 +475,7 @@ body {
   cursor: pointer;
 }
 .radar-time {
+  margin-left: auto;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;

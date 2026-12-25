@@ -225,7 +225,7 @@ export function RadarMap({ city, surface, paused = false }: Props) {
       )}
       <div className="radar-map-wrap">
         <div ref={containerRef} className="radar-map" />
-        {loading && <div className="radar-loading">Loading map…</div>}
+        {loading && frames.length === 0 && <div className="radar-loading">Loading map…</div>}
         {error && <div className="radar-error">{error}</div>}
       </div>
       <div className="radar-controls">
