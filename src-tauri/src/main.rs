@@ -6,10 +6,11 @@
 /// These must be set BEFORE the webview is initialized, which is why they
 /// live at the very top of `main()` rather than in a Tauri setup hook.
 ///
-/// Background: WebKitGTK 2.42+ defaults to a DMABUF renderer that causes
-/// black windows, flickering, and crashes on many Wayland compositors
-/// (GNOME 45+, KDE 6+, Sway, Hyprland) and especially on NVIDIA. Disabling
-/// it leaves WebKitGTK free to choose its compositing mode.
+/// WebKitGTK's DMABUF renderer is left enabled by default so the desktop
+/// shell uses GPU-accelerated compositing (matching the dev-server browser
+/// experience). Users who hit black windows, flickering, or crashes on a
+/// specific Wayland/X11 setup can opt into the software path by exporting
+/// `WEBKIT_DISABLE_DMABUF_RENDERER=1` before launch.
 ///
 /// Users can opt out by setting `WEATHER_APP_NO_FIXUPS=1` before launch,
 /// or by pre-setting any of the variables themselves (we never overwrite).
@@ -26,9 +27,6 @@ fn apply_linux_fixups() {
             unsafe { std::env::set_var(key, value); }
         }
     }
-
-    // Primary fix: disable the DMABUF renderer that breaks most Wayland setups.
-    set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
 
     // NVIDIA + Wayland: avoid GSYNC-driven frame pacing glitches.
     set_if_unset("__GL_GSYNC_ALLOWED", "0");
