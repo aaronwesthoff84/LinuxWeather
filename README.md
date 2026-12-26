@@ -150,10 +150,9 @@ The Rust shell sets these defaults in `src-tauri/src/main.rs` before the webview
 
 | Variable | Value | Purpose |
 | --- | --- | --- |
-| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Selects the non-DMABUF path on WebKitGTK |
 | `__GL_GSYNC_ALLOWED` | `0` | Selects the default G-SYNC setting for the Linux launcher |
 
-These values are only set if you have not already overridden them. Export `WEATHER_APP_NO_FIXUPS=1` before launch to skip all automatic fixups.
+These values are only set if you have not already overridden them. WebKitGTK's DMABUF renderer is left enabled by default (GPU-accelerated compositing); if you see black windows or flickering on your display server, export `WEBKIT_DISABLE_DMABUF_RENDERER=1` before launch to select the non-DMABUF software path. Export `WEATHER_APP_NO_FIXUPS=1` before launch to skip all automatic fixups.
 
 The desktop entry and shell launcher use the same defaults. WebKitGTK selects its compositing mode automatically. Explicit environment values take precedence.
 
