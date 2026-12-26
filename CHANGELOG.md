@@ -4,11 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-26
 
 ### Added
+- Dashboard and fullscreen maps with five layers: precipitation, satellite, temperature, air quality and wind.
+- Timestamped GOES satellite observations for the past 90 minutes and labeled cloud-motion projections for the next 60 minutes.
+- Timeline playback and scrub controls; map source, scan time, coverage and resolution labels.
+- Interactive forecast detail charts and weather averages.
+- Automated map playback, zoom and colored-basemap checks.
+- Downloadable Windows installer and x86_64 CachyOS/Arch Linux package.
 - Open-Meteo Air Quality card with US AQI severity bar.
-- 2-hour precipitation nowcast (`minutely_15`) and inline SVG 24-hour temperature sparkline in the hourly forecast.
+- 2-hour precipitation nowcast (`minutely_15`) and interactive hourly detail charts.
 - City manager with custom names, favorites, reordering, add-by-coordinates, inline temperature and glyph rows, and Undo toast on removal.
 - Astronomy service with day length, golden hour, and synodic moon phase card.
 - Offline-first trimmed `localStorage` cache, stale-data indicator, manual refresh button, and automatic retry on reconnection.
@@ -19,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Comprehensive README overhaul, data source attributions, troubleshooting table, and repository templates.
 
 ### Changed
+- Consistent colored basemap across all five map layers.
+- Desktop application identifier `com.aaronwesthoff.weather`; publisher and application author Aaron Westhoff.
+- Precipitation and wind forecast rows use a common daily scale; forecast and detail views share the selected precipitation unit.
+- Linux desktop and shell launchers share the same startup configuration.
 - Locked temperature display to Fahrenheit (°F) and removed the unused API key setting.
 - Upgraded frontend and Tauri dependencies to current major versions (`react` 19, `vite` 8, `vitest` 5, `zustand` 5, `tauri` 2.13) with zero high-severity audit vulnerabilities.
 - Single-sourced `APP_VERSION` from `package.json`.
@@ -37,15 +47,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Normalized negative wind degrees in compass conversion.
 - Removed unused `tauri-plugin-shell` dependency and committed `src-tauri/Cargo.lock`.
 
-## [1.1.0]
-
-### Added
+### Desktop features
 - System tray icon with quick-glance popup.
 - NOAA/NWS active weather alerts (United States only).
 - Satellite infrared radar layer toggle.
 - Hour detail sheet.
 
-### Changed
 - Simplified layout to a responsive forecast view without a desktop sidebar.
 - Added Wayland WebKitGTK environment variable workarounds in `src-tauri/src/main.rs`.
 

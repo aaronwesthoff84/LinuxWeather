@@ -2,7 +2,7 @@
 name = "weather-app"
 version = "1.1.0"
 description = "iOS-style Weather for Linux"
-authors = ["SpectrumTek"]
+authors = ["Aaron Westhoff"]
 edition = "2021"
 
 [build-dependencies]

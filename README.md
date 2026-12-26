@@ -8,10 +8,10 @@ An iOS-style desktop weather app built for Linux (primary target) with cross-pla
 
 - Hero header with current temperature (°F), condition glyph, today's H/L, city-local sunrise/sunset, and a clickable refresh status with stale-data indicator
 - Condition- and day/night-aware animated gradient background with rain and snow particles (respects reduced motion)
-- Horizontally scrolling 24-hour forecast with an inline SVG temperature sparkline, 2-hour precipitation nowcast chart, precipitation probability, and an hour detail sheet
+- Horizontally scrolling hourly forecast with Conditions, Precipitation and Wind views, a two-hour precipitation nowcast, and hourly detail charts
 - 10-day forecast with temperature range bars scaled across the global low and high
 - Detail grid with UV index, Sunrise/Sunset (day length and golden hour), Moon Phase, Wind, Wind Gusts, Cloud Cover, Precipitation, Feels Like, Humidity (with dew point), Visibility, Pressure, and Air Quality (US AQI with severity bar)
-- Fullscreen map with precipitation radar, satellite imagery, temperature, air quality and animated wind. Select Layers to change views. Scrub from 90 minutes ago to 60 minutes ahead in 10-minute steps. Select Now to return to the current time. When forecast tiles are missing, Projected radar estimates motion from two recent scans about 30 minutes apart and moves existing echoes forward. It cannot predict new storms, growth or decay. If radar is unavailable, the map displays a notice. Satellite playback uses timestamped NOAA GOES infrared images where available. Projected clouds moves existing patterns based on two scans about 30 minutes apart. It cannot predict cloud formation or dissipation. Cloud model shows an hourly estimate when scans or motion data are missing. Regional estimates use a 7 × 7 grid of Open-Meteo forecasts, with a separate reading for the city.
+- Dashboard and fullscreen maps with a consistent colored basemap, precipitation radar, satellite imagery, temperature, air quality and animated wind. Select Layers to change views. Scrub from 90 minutes ago to 60 minutes ahead in 10-minute steps. Select Now to return to the current time. When forecast tiles are missing, Projected radar estimates motion from two recent scans about 30 minutes apart and moves existing echoes forward. It cannot predict new storms, growth or decay. If radar is unavailable, the map displays a notice. Satellite playback uses timestamped NOAA GOES infrared images where available. Projected clouds moves existing patterns based on two scans about 30 minutes apart. It cannot predict cloud formation or dissipation. Cloud model shows an hourly estimate when scans or motion data are missing. Regional estimates use a 7 × 7 grid of Open-Meteo forecasts, with a separate reading for the city.
 - Interactive detail charts with hover, touch, arrow keys and Home/End. Open Averages for historical daily, hourly and monthly temperature comparisons.
 - NOAA/NWS active weather alerts banner (United States only)
 - System tray icon with live temperature readout and a standalone quick-glance popup window
@@ -54,6 +54,8 @@ The app displays temperatures in Fahrenheit (°F) only and does not use or accep
 
 ## Quick start
 
+**[Download Weather 1.1.0](https://github.com/aaronwesthoff84/LinuxWeather/releases/tag/v1.1.0)** or follow the [step-by-step installation and update guide](docs/INSTALL.md) for existing clones, CachyOS/Arch Linux and Windows. `main` is the maintained source branch.
+
 > Security note: `npm run dev:vite` binds to `0.0.0.0` (`host: true`), making the dev server visible to devices on the same local network. Use it only on trusted networks.
 
 ```bash
@@ -61,10 +63,12 @@ git clone https://github.com/aaronwesthoff84/LinuxWeather.git
 cd LinuxWeather
 
 # Install dependencies
-npm install
+npm ci
 
 # Run in the browser
-npm run dev:vite
+npm run dev:vite -- --host 127.0.0.1 --port 5181 --strictPort
+
+# Open http://127.0.0.1:5181/ in your browser, then stop Vite with Ctrl+C.
 
 # Run the native desktop window (requires Rust)
 npm run dev
@@ -84,7 +88,7 @@ cd src-tauri && cargo check
 
 Start Vite and set `WEATHER_URL` to its local address (default `http://127.0.0.1:5181/`). The optional browser test uses Python 3.11+, Pillow and Playwright with Chromium. Run `python -m pip install playwright pillow`, then `python -m playwright install chromium` and `python scripts/test-map-playback.py`. To use installed Chrome, set `CHROME_CHANNEL=chrome`.
 
-The test uses synthetic weather and satellite responses in a fresh browser context. It checks both layouts, cache reuse, zooms 4–11, playback continuity, HTTP 429 fallback and layer teardown. The radar check delays one scan beyond the playback interval and monitors the entire loop for gaps. The test also checks marker centering and air quality after loading cached weather. Timings describe this fixture only.
+Run `python scripts/test-map-basemap.py` against the same server to check the colored basemap is consistent across all five layers. Both tests use a fresh browser context. The playback test uses synthetic weather and satellite responses. It checks both layouts, cache reuse, zooms 4–11, playback continuity, HTTP 429 fallback and layer teardown. The radar check delays one scan beyond the playback interval and monitors the entire loop for gaps. The test also checks marker centering and air quality after loading cached weather. Timings describe this fixture only.
 
 ## Prerequisites
 
@@ -138,19 +142,20 @@ Outputs per platform:
 
 ## Wayland support
 
-Tauri uses WebKitGTK, which can show rendering issues on Wayland (GNOME 45+, KDE 6+, Sway, Hyprland) because of its default DMABUF renderer. Symptoms include a black window, flickering, crashes, or blurry text.
+On Linux, the Tauri shell uses WebKitGTK and automatically selects the display backend. The following environment settings are available for developers who need to choose a display configuration.
 
 ### Automatic fix
 
-The Rust shell sets three environment variables in `src-tauri/src/main.rs` before the webview initializes:
+The Rust shell sets these defaults in `src-tauri/src/main.rs` before the webview initializes:
 
 | Variable | Value | Purpose |
 | --- | --- | --- |
-| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Disables the DMABUF path on WebKitGTK 2.42+ |
-| `WEBKIT_DISABLE_COMPOSITING_MODE` | `1` | Fallback for older WebKitGTK on Ubuntu 22.04 / Debian stable |
-| `__GL_GSYNC_ALLOWED` | `0` | Reduces NVIDIA + Wayland frame-pacing stutter |
+| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Selects the non-DMABUF path on WebKitGTK |
+| `__GL_GSYNC_ALLOWED` | `0` | Selects the default G-SYNC setting for the Linux launcher |
 
 These values are only set if you have not already overridden them. Export `WEATHER_APP_NO_FIXUPS=1` before launch to skip all automatic fixups.
+
+The desktop entry and shell launcher use the same defaults. WebKitGTK selects its compositing mode automatically. Explicit environment values take precedence.
 
 To force XWayland on a specific machine:
 
@@ -184,6 +189,8 @@ echo "$WAYLAND_DISPLAY"    # set on Wayland, unset on X11
 
 ## Settings
 
+The desktop application identifier is `com.aaronwesthoff.weather`. Upgrading from a build with the former identifier may create a fresh application data directory; the previous settings are not automatically removed. The browser basemap uses the same colored dark style on all five weather layers.
+
 Settings and saved cities are persisted to `localStorage` across restarts (with trimmed weather cache data to avoid quota errors).
 
 | Setting | Default | Description |
@@ -205,7 +212,6 @@ Temperature units are fixed to Fahrenheit (°F) and there is no API key setting.
 | --- | --- | --- |
 | Radar overlay looks blurry or disappears when zoomed in | RainViewer's free tier caps native radar tiles at zoom 7 | Zoom out to level 7 or lower; the map shows a notice when zoomed past the cap |
 | Weather alerts never appear | NWS only covers US locations, or alerts are toggled off | Check that the selected city is in the US and "Show Weather Alerts" is enabled in Settings |
-| Window is black, flickers, or crashes on Wayland | WebKitGTK DMABUF or compositing conflict | Keep default fixups enabled (do not set `WEATHER_APP_NO_FIXUPS=1`), or launch with `GDK_BACKEND=x11` |
 | Location detection picks the wrong city | Browser geolocation is unavailable and `ipapi.co` IP fallback resolves to your ISP hub | Search for your city manually or add it by latitude and longitude in Settings |
 | Displayed data looks outdated while offline | Network request failed and the app fell back to cached weather | Wait for reconnection (automatic retry triggers on `online`) or click the "Updated ..." button in the hero header to refresh |
 | Times look wrong for another city | Old cached data from before timezone support | Click the refresh button in the top bar or clear app data in Settings -> Reset |

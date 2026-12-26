@@ -7,14 +7,16 @@ Thank you for contributing to LinuxWeather.
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
-Run the frontend in a browser:
+Run the frontend in a browser (see the [installation guide](docs/INSTALL.md)):
 
 ```bash
-npm run dev:vite
+npm run dev:vite -- --host 127.0.0.1 --port 5181 --strictPort
 ```
+
+Open http://127.0.0.1:5181/ and stop the server with Ctrl+C when finished.
 
 Run the native Tauri desktop app (requires Rust and platform build dependencies listed in `README.md`):
 
@@ -45,7 +47,7 @@ npm run build:vite
 cd src-tauri && cargo check
 ```
 
-If your change affects UI, layout, radar, settings, or data display, verify it in a live browser or Tauri window and confirm there are zero console errors.
+If your change affects UI, layout, radar, settings, or data display, verify it in a browser or Tauri window. For maps, run `scripts/test-map-playback.py` and `scripts/test-map-basemap.py` using the README instructions.
 
 ## Pull request checklist
 

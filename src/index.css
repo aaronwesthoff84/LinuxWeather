@@ -380,7 +380,7 @@ body {
 .radar-map {
   width: 100%;
   height: 280px;
-  background: #2b313d;
+  background: #102944;
 }
 .radar-map .leaflet-control-zoom a {
   background: rgba(28, 32, 40, 0.78);
@@ -398,7 +398,7 @@ body {
 }
 .radar-map .leaflet-control-attribution a { color: #9fd0ff; }
 .radar-map .osm-base {
-  filter: grayscale(1) invert(1) brightness(1.45) contrast(.59);
+  filter: invert(1) hue-rotate(180deg) saturate(1.05) contrast(.74) brightness(1.15);
 }
 .radar-error {
   position: absolute;
@@ -2657,8 +2657,8 @@ body.reduced-motion *::after {
 
 /* Forecast fields are anchored in Leaflet's projected overlay pane. */
 .region-colors, .wind-trails { position: absolute; pointer-events: none; }
-.region-colors { opacity: .79; }
-.radar-map .leaflet-overlay-pane:has(.region-colors) { mix-blend-mode: screen; }
+/* Tint the shared radar basemap without brightening roads and labels. */
+.region-colors { opacity: .6; }
 .radar-map .map-reading small { font-size: 10px; line-height: 1; }
 .radar-map .map-reading:has(small) { line-height: 1; padding: 4px; }
 .radar-toggles { position: relative; z-index: 3; }
@@ -2821,12 +2821,8 @@ body.reduced-motion *::after {
 
 .radar-tile-warning { position:absolute; z-index:1001; bottom:24px; left:50%; transform:translateX(-50%); padding:5px 12px; background:#152136dc; border-radius:16px; font-size:12px; pointer-events:none; }
 
-.satellite-frames { pointer-events: none; opacity: .84; }
+.satellite-frames { isolation: isolate; pointer-events: none; opacity: .7; }
 .satellite-scan { position: absolute; mix-blend-mode: plus-lighter; }
-.radar-map-wrap[data-layer="satellite"] .osm-base {
-  filter: invert(1) hue-rotate(180deg) saturate(.85) contrast(.74) brightness(1.15);
-}
-.radar-map-wrap[data-layer="satellite"] .radar-map { background: #102944; }
 .radar-fullscreen-overlay .radar-tile-warning { bottom: 120px; }
 .radar-map.leaflet-container .leaflet-control-attribution { background: #13273ddd; color: #e1eef8; }
 .radar-map.leaflet-container .leaflet-control-attribution a { color: #b5defe; }

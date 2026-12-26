@@ -5,3 +5,7 @@ src-tauri/gen/schemas/
 *.AppImage
 .DS_Store
 *.log
+
+# Python browser test bytecode
+__pycache__/
+*.pyc

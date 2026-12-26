@@ -9,7 +9,7 @@
 /// Background: WebKitGTK 2.42+ defaults to a DMABUF renderer that causes
 /// black windows, flickering, and crashes on many Wayland compositors
 /// (GNOME 45+, KDE 6+, Sway, Hyprland) and especially on NVIDIA. Disabling
-/// it falls back to a software/EGL path that is stable everywhere.
+/// it leaves WebKitGTK free to choose its compositing mode.
 ///
 /// Users can opt out by setting `WEATHER_APP_NO_FIXUPS=1` before launch,
 /// or by pre-setting any of the variables themselves (we never overwrite).
@@ -29,10 +29,6 @@ fn apply_linux_fixups() {
 
     // Primary fix: disable the DMABUF renderer that breaks most Wayland setups.
     set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-
-    // Secondary fix: disable compositing mode for older WebKitGTK that
-    // still ships on Ubuntu 22.04 / Debian stable.
-    set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
 
     // NVIDIA + Wayland: avoid GSYNC-driven frame pacing glitches.
     set_if_unset("__GL_GSYNC_ALLOWED", "0");
