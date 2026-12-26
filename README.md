@@ -144,24 +144,23 @@ Outputs per platform:
 
 On Linux, the Tauri shell uses WebKitGTK and automatically selects the display backend. The following environment settings are available for developers who need to choose a display configuration.
 
-### Automatic fix
+### Renderer selection
 
-The Rust shell sets these defaults in `src-tauri/src/main.rs` before the webview initializes:
+The native Linux desktop uses the normal WebKitGTK renderer and selects Wayland or X11 automatically. Hardware compositing remains available, including for glass surfaces and animated maps. The Windows installer uses the Windows webview and is unaffected by this selection.
 
-| Variable | Value | Purpose |
-| --- | --- | --- |
-| `WEBKIT_DISABLE_DMABUF_RENDERER` | `1` | Selects the non-DMABUF path on WebKitGTK |
-| `__GL_GSYNC_ALLOWED` | `0` | Selects the default G-SYNC setting for the Linux launcher |
+The default renderer also selects the X11 compatibility path for WSLg when available and the explicit synchronization compatibility setting for NVIDIA Wayland. Existing environment settings always take precedence.
 
-These values are only set if you have not already overridden them. Export `WEATHER_APP_NO_FIXUPS=1` before launch to skip all automatic fixups.
+Optional Linux launch modes are available without changing the application or its saved settings:
 
-The desktop entry and shell launcher use the same defaults. WebKitGTK selects its compositing mode automatically. Explicit environment values take precedence.
+| Mode | Command |
+| --- | --- |
+| Automatic (default) | `weather-app` |
+| Native platform defaults | `env WEATHER_APP_RENDERER=native weather-app` |
+| Shared-memory compositing | `env WEATHER_APP_RENDERER=shm weather-app` |
+| X11 display | `env WEATHER_APP_RENDERER=x11 weather-app` |
+| Legacy renderer | `env WEATHER_APP_RENDERER=legacy weather-app` |
 
-To force XWayland on a specific machine:
-
-```bash
-GDK_BACKEND=x11 weather-app
-```
+`WEATHER_APP_NO_FIXUPS=1` skips all automatic startup settings. When choosing a mode, remove any conflicting overrides you previously set for WebKitGTK or GDK. The commands use `env` and work in Bash and Fish.
 
 ### Desktop launcher (.desktop entry)
 
